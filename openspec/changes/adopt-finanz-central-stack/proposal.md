@@ -2,7 +2,7 @@
 
 ## Why
 
-homeBuddy moves to one central Compose project (root change [`add-homebuddy-central-stack`](../../../../openspec/changes/add-homebuddy-central-stack/proposal.md)). finanzBuddy's stack still defines its own Traefik with Let's Encrypt, publishes its UI and gateway ports, shares a Compose `default` network across the whole stack, and uses the Kafka `EXTERNAL` listener on the host. The central stack needs finanzBuddy to join the central edge and its own internal networks only, with container-name service keys, the shared hardening baseline, and persistent Kafka data.
+homeBuddy moves to one central Compose project (root change [`add-homebuddy-central-stack`](https://github.com/RtCryo/homeBuddy/blob/main/openspec/changes/add-homebuddy-central-stack/proposal.md)). finanzBuddy's stack still defines its own Traefik with Let's Encrypt, publishes its UI and gateway ports, shares a Compose `default` network across the whole stack, and uses the Kafka `EXTERNAL` listener on the host. The central stack needs finanzBuddy to join the central edge and its own internal networks only, with container-name service keys, the shared hardening baseline, and persistent Kafka data.
 
 ## What Changes
 

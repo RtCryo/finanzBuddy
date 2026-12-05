@@ -38,5 +38,5 @@ The Compose environment SHALL report Kafka healthy only after it accepts Kafka p
 ## Related implementation and history
 
 - Documentation: [deployment and Kafka map](../../../docs/README.md#subsystem-map), [architecture](../../../docs/ARCHITECTURE.md)
-- Implementation: [`docker-compose.yml`](../../../docker-compose.yml), [`docker-compose.override.yml`](../../../docker-compose.override.yml), [`KafkaConfig.java`](../../../parser-service/src/main/java/com/finanzbuddy/parser/config/KafkaConfig.java)
+- Implementation: [`docker-compose.yml`](../../../docker-compose.yml), [`KafkaConfig.java`](../../../parser-service/src/main/java/com/finanzbuddy/parser/config/KafkaConfig.java)
 - History: [Compose Kafka migration](../../changes/archive/2026-09-30-migrate-compose-kafka-to-apache-kafka/)
