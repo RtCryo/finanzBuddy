@@ -6,7 +6,7 @@ Start here when exploring this repository in Obsidian, GitHub, or another Markdo
 
 - [Project overview and quick start](../README.md)
 - [System architecture, service boundaries, data ownership, and request flows](ARCHITECTURE.md)
-- [homeBuddy identity migration and rollback](HOMEBUDDY_IDENTITY_MIGRATION.md)
+- [homeBuddy identity migration and rollback](HOMEBUDDY_IDENTITY_MIGRATION.md) (earlier standalone stack only)
 - [OpenSpec capability index](../openspec/specs/)
 - [Archived OpenSpec changes](../openspec/changes/archive/)
 - [Repository contributor instructions](../AGENTS.md)

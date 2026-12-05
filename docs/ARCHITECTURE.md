@@ -11,7 +11,7 @@ This document describes the current repository architecture and the boundaries b
 - [Parser Service README](../parser-service/README.md) — parser configuration, format support, retries, and metrics.
 - [UI README](../ui/README.md) — frontend development and build commands.
 - [UI design system](../ui/DESIGN_SYSTEM.md) — visual and interaction standards.
-- [homeBuddy identity migration](HOMEBUDDY_IDENTITY_MIGRATION.md) — import order, cutover, verification, and rollback.
+- [homeBuddy identity migration](HOMEBUDDY_IDENTITY_MIGRATION.md) — import order, cutover, verification, and rollback on the earlier standalone stack.
 - `openspec/specs/` — durable capability and behavior requirements.
 
 ## System overview

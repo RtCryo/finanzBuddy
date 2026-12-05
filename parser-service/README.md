@@ -14,7 +14,7 @@ Documentation map: [parser implementation, capabilities, and history](../docs/RE
 
 ## Configuration
 
-Configuration is read from `application.yml` and can be overridden with environment variables:
+Configuration is read from `application.yml` and can be overridden with environment variables. The defaults are those of the application itself. In the central stack, `docker-compose.yml` sets the connection values (for example `DB_HOST=postgres`, `KAFKA_BOOTSTRAP_SERVERS=kafka:9092`, and `MINIO_ENDPOINT=http://minio:9000`) and takes the credentials from `finanzBuddy/.env`.
 
 | Environment Variable | Description | Default |
 |---------------------|-------------|---------|
@@ -48,19 +48,15 @@ Configuration is read from `application.yml` and can be overridden with environm
 mvn clean package
 ```
 
-## Run Locally
+## Run in the central homeBuddy stack
 
-Start dependencies from the repository root:
-
-```bash
-docker-compose up -d postgres kafka minio api-gateway
-```
-
-Then run the parser service:
+The parser runs as part of the central stack. From the homeBuddy workspace root, the folder above this repository:
 
 ```bash
-mvn spring-boot:run
+scripts/homebuddy.sh up --build      # PowerShell: ./scripts/homebuddy.ps1 up --build
 ```
+
+This builds the finanzBuddy components from this working tree and starts them with their infrastructure. No host port is published. Read the logs with `docker logs finanzbuddy-parser-service`.
 
 ## Run Tests
 
@@ -70,17 +66,13 @@ mvn test
 
 ## Docker
 
-Build the image:
+Build the image alone from this folder:
 
 ```bash
 docker build -t finanzbuddy/parser-service .
 ```
 
-Or use Docker Compose from the repository root:
-
-```bash
-docker-compose up -d parser-service
-```
+In the central stack, `scripts/homebuddy.sh up --build` builds and starts it.
 
 ## CSV Format
 

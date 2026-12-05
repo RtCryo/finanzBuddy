@@ -49,7 +49,7 @@ Run the central homeBuddy stack from the workspace root, in build mode:
 scripts/homebuddy.sh up --build
 ```
 
-The bootstrap creates the networks and the local certificate authority, generates the secrets in `.env`, and builds the finanzBuddy components from this working tree. Import `secrets/tls/homebuddy-ca.crt` on the device, then open `https://finanz.localhost`. No host port is published; reach a database or the broker with `docker exec`. Start authBuddy before the finanzBuddy UI is used; see the [identity migration runbook](docs/HOMEBUDDY_IDENTITY_MIGRATION.md).
+The bootstrap creates the networks and the local certificate authority, generates the secrets in `.env`, and builds the finanzBuddy components from this working tree. Import `secrets/tls/homebuddy-ca.crt` on the device, then open `https://finanz.localhost`. No host port is published; reach a database or the broker with `docker exec`. authBuddy is part of the same stack and handles registration and sign-in.
 
 ### Monitoring
 

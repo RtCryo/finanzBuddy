@@ -6,9 +6,8 @@ Documentation map: [API Gateway implementation, capabilities, and history](../do
 
 ## Requirements
 
-- Java 25
-- Maven 3.9+
-- Docker & Docker Compose (for local infrastructure)
+- Java 25 and Maven 3.9+, for building and testing
+- Docker with Compose, for running the central homeBuddy stack
 
 ## Build
 
@@ -16,17 +15,19 @@ Documentation map: [API Gateway implementation, capabilities, and history](../do
 mvn clean package
 ```
 
-## Run locally with Docker Compose
+## Run in the central homeBuddy stack
 
-From the repository root:
+The gateway runs as part of the central stack. From the homeBuddy workspace root, the folder above this repository:
 
 ```bash
-docker-compose up --build
+scripts/homebuddy.sh up --build      # PowerShell: ./scripts/homebuddy.ps1 up --build
 ```
 
-This starts PostgreSQL, Kafka, SeaweedFS (S3-compatible object storage), and the API Gateway. Start authBuddy and create the external `homebuddy` network first; see the [identity migration runbook](../docs/HOMEBUDDY_IDENTITY_MIGRATION.md).
+This builds the finanzBuddy components from this working tree and starts them together with PostgreSQL, Kafka, SeaweedFS, authBuddy, and the central edge. No host port is published. Read the logs with `docker logs finanzbuddy-api-gateway`. `mvn test` needs no running stack.
 
 ## Environment Variables
+
+The defaults are those of the application itself. In the central stack, `docker-compose.yml` sets the connection values (for example `DB_HOST=postgres`, `KAFKA_BOOTSTRAP_SERVERS=kafka:9092`, and `MINIO_ENDPOINT=http://minio:9000`) and takes the credentials from `finanzBuddy/.env`.
 
 | Variable | Description | Default |
 |----------|-------------|---------|
@@ -41,7 +42,7 @@ This starts PostgreSQL, Kafka, SeaweedFS (S3-compatible object storage), and the
 | `MINIO_ACCESS_KEY` | S3 access key | `minioadmin` |
 | `MINIO_SECRET_KEY` | S3 secret key | `minioadmin` |
 | `MINIO_BUCKET` | Object-storage bucket for documents | `finanzbuddy-documents` |
-| `AUTH_JWKS_URI` | authBuddy JWKS endpoint on the shared network | `http://auth:8080/.well-known/jwks.json` |
+| `AUTH_JWKS_URI` | authBuddy JWKS endpoint on `finanzbuddy-identity` | `http://auth:8080/.well-known/jwks.json` |
 | `AUTH_ISSUER` | Required token issuer | `homebuddy-auth` |
 | `INTERNAL_API_KEY` | Shared key for internal service endpoints (`/internal/**`) | **required, no default** — `/internal/**` is locked until set |
 | `OUTBOX_POLL_INTERVAL_MS` | Interval the outbox relay polls for undelivered events | `5000` |
@@ -50,6 +51,14 @@ This starts PostgreSQL, Kafka, SeaweedFS (S3-compatible object storage), and the
 | `MANAGEMENT_TRACING_SAMPLING_PROBABILITY` | Share of requests traced; Compose reads `API_GATEWAY_TRACING_SAMPLING_PROBABILITY` | `1.0` |
 
 ## API Endpoints
+
+The gateway publishes no host port. Browsers and scripts reach it through the UI under `/api`, so the route `/documents` is `/api/documents` there. The user examples below use `https://finanz.localhost`, which works on the host that runs the stack. Run them from the homeBuddy workspace root and add these options to each `curl` command, so that it trusts the local homeBuddy certificate authority:
+
+```bash
+--ssl-revoke-best-effort --cacert secrets/tls/homebuddy-ca.crt
+```
+
+`--ssl-revoke-best-effort` is needed by `curl` on Windows, because the local authority publishes no revocation list.
 
 ### Authentication
 
@@ -62,7 +71,7 @@ All document endpoints require a valid JWT token in the `Authorization: Bearer <
 #### Upload document
 
 ```bash
-curl -X POST http://localhost:8080/documents \
+curl -X POST https://finanz.localhost/api/documents \
   -H "Authorization: Bearer <token>" \
   -F "file=@report.csv" \
   -F "type=CSV"
@@ -75,14 +84,14 @@ Returns `201 Created` on success.
 #### List own documents
 
 ```bash
-curl "http://localhost:8080/documents?page=0&size=20" \
+curl "https://finanz.localhost/api/documents?page=0&size=20" \
   -H "Authorization: Bearer <token>"
 ```
 
 #### Get document metadata
 
 ```bash
-curl http://localhost:8080/documents/<id> \
+curl https://finanz.localhost/api/documents/<id> \
   -H "Authorization: Bearer <token>"
 ```
 
@@ -97,7 +106,7 @@ real value (for example every line was a duplicate).
 #### List document transactions
 
 ```bash
-curl http://localhost:8080/documents/<id>/transactions \
+curl https://finanz.localhost/api/documents/<id>/transactions \
   -H "Authorization: Bearer <token>"
 ```
 
@@ -107,7 +116,7 @@ processed it). Returns `404 Not Found` if the document does not belong to the au
 #### Download original file
 
 ```bash
-curl -OJ http://localhost:8080/documents/<id>/download \
+curl -OJ https://finanz.localhost/api/documents/<id>/download \
   -H "Authorization: Bearer <token>"
 ```
 
@@ -119,10 +128,10 @@ Returns `404 Not Found` if the document does not belong to the authenticated use
 All routes below require `Authorization: Bearer <token>`. The Gateway owns reusable personal tag names and current assignments. Parser-owned imported transaction rows and Gateway-owned version snapshots do not contain tag data. Migration 010 creates the Gateway tag tables without requiring parser tables at Gateway startup. Deploy the additive migration and API before the UI; rolling the migration back drops tag data.
 
 ```bash
-curl 'http://localhost:8080/transactions?tagIds=4&tagIds=8&tagMode=OR&page=0&size=20' \
+curl 'https://finanz.localhost/api/transactions?tagIds=4&tagIds=8&tagMode=OR&page=0&size=20' \
   -H 'Authorization: Bearer <token>'
-curl http://localhost:8080/transactions/tags -H 'Authorization: Bearer <token>'
-curl http://localhost:8080/transactions/14/tags -H 'Authorization: Bearer <token>'
+curl https://finanz.localhost/api/transactions/tags -H 'Authorization: Bearer <token>'
+curl https://finanz.localhost/api/transactions/14/tags -H 'Authorization: Bearer <token>'
 ```
 
 `GET /transactions` accepts repeated bare `tagIds` parameters. `tagMode=AND` is the default and requires every distinct selected tag; `OR` requires at least one. No selected IDs means no tag restriction. Tag matching combines with `query`, inclusive `from`/`to`, and `category` filters using AND before sorting, counting, and pagination. Invalid, unknown, or foreign tag IDs return the same generic `400` response. Dictionary reads expose only the authenticated owner's tags; assignment reads also verify transaction ownership.
@@ -130,7 +139,7 @@ curl http://localhost:8080/transactions/14/tags -H 'Authorization: Bearer <token
 The shared editor uses one request for category and tags:
 
 ```bash
-curl -X PUT http://localhost:8080/transactions/14 \
+curl -X PUT https://finanz.localhost/api/transactions/14 \
   -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' \
   -d '{"category":"Travel","tags":[{"id":4},{"name":"Work"}]}'
 ```
@@ -148,13 +157,13 @@ All rule routes require the user JWT. `GET /transactions/rules` returns only the
 For a Category condition, create and update may include `newCategoryNames` containing names entered through the rule editor's create-category option. Each trimmed, nonblank name (at most 255 characters) must match a Category condition value. The Gateway creates or reuses those personal categories for the owner in the same transaction as the rule; failure rolls back both. This adds category choices for later editing without assigning a category to any transaction. For example, `{"tagId":4,"mode":"AND","conditions":[{"field":"CATEGORY","operator":"EXACT","value":"Utilities"}],"newCategoryNames":["Utilities"],"applyExisting":false}`.
 
 ```bash
-curl -X POST http://localhost:8080/transactions/rules \
+curl -X POST https://finanz.localhost/api/transactions/rules \
   -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' \
   -d '{"tagId":4,"mode":"AND","conditions":[{"field":"COUNTERPARTY","operator":"EXACT","value":"X"},{"field":"DESCRIPTION","operator":"CONTAINS","value":"YUPI"}],"applyExisting":true}'
-curl -X PUT http://localhost:8080/transactions/rules/7 \
+curl -X PUT https://finanz.localhost/api/transactions/rules/7 \
   -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' \
   -d '{"tagId":4,"mode":"OR","conditions":[{"field":"DESCRIPTION","operator":"CONTAINS","value":"YUPI"}],"applyExisting":false}'
-curl -X DELETE http://localhost:8080/transactions/rules/7 \
+curl -X DELETE https://finanz.localhost/api/transactions/rules/7 \
   -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' \
   -d '{"removeExisting":true}'
 ```
@@ -164,7 +173,7 @@ Create and update accept `applyExisting` (default `false`). `true` applies a new
 ### Related transaction expenses
 
 `GET /transactions/{id}/related-expenses?page=0&size=20` requires a user JWT.
-For example: `curl "http://localhost:8080/transactions/7/related-expenses?page=0&size=20" -H "Authorization: Bearer <token>"`.
+For example: `curl "https://finanz.localhost/api/transactions/7/related-expenses?page=0&size=20" -H "Authorization: Bearer <token>"`.
 
 The gateway authorizes both the source transaction and its processed document against the
 authenticated owner, returning `404` for missing, foreign, or unprocessed sources. It derives
@@ -183,12 +192,13 @@ at 100. Clients can request successive pages until `page + 1 >= totalPages`.
 
 Endpoints under `/internal/**` are for trusted backend services (e.g. the parser service)
 and are authenticated with a shared service API key in the `X-Internal-Api-Key` header rather
-than a user JWT. Requests without a valid key receive `401 Unauthorized`.
+than a user JWT. Requests without a valid key receive `401 Unauthorized`. Services on
+`finanzbuddy-backend` call them as `http://api-gateway:8080`, a name that does not resolve on the host.
 
 #### Update document status
 
 ```bash
-curl -X PUT http://localhost:8080/internal/documents/<id>/status \
+curl -X PUT http://api-gateway:8080/internal/documents/<id>/status \
   -H "X-Internal-Api-Key: <internal-api-key>" \
   -H "Content-Type: application/json" \
   -d '{"status":"PROCESSED"}'
@@ -217,14 +227,16 @@ sends none leave them `null`; any transition other than to `PROCESSED` stores no
 
 ### Health & Metrics
 
+Health and metrics are served on the gateway port only; the UI proxy returns 404 for `/api/actuator`. Read the health inside the container:
+
 ```bash
-curl http://localhost:8080/actuator/health
+docker exec finanzbuddy-api-gateway wget -qO- http://127.0.0.1:8080/actuator/health
 ```
 
-Prometheus metrics are exposed at `/actuator/prometheus` on the gateway port, for the central homeBuddy Prometheus (over `finanzbuddy-metrics`). The UI proxy does not serve them:
+Prometheus metrics are exposed at `/actuator/prometheus`, for the central homeBuddy Prometheus (over `finanzbuddy-metrics`):
 
 ```bash
-curl http://localhost:8080/actuator/prometheus
+docker exec finanzbuddy-api-gateway wget -qO- http://127.0.0.1:8080/actuator/prometheus
 ```
 
 Custom document and outbox metrics:
