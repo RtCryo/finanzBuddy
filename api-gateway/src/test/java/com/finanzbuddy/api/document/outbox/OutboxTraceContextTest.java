@@ -12,12 +12,17 @@ import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator;
 import io.opentelemetry.context.propagation.ContextPropagators;
 import io.opentelemetry.sdk.OpenTelemetrySdk;
 import io.opentelemetry.sdk.trace.SdkTracerProvider;
+import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor;
+import io.opentelemetry.sdk.trace.export.SpanExporter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 class OutboxTraceContextTest {
 
-    private final SdkTracerProvider provider = SdkTracerProvider.builder().build();
+    private final SdkTracerProvider provider =
+            SdkTracerProvider.builder()
+                    .addSpanProcessor(SimpleSpanProcessor.create(SpanExporter.noop()))
+                    .build();
     private final OpenTelemetrySdk openTelemetry =
             OpenTelemetrySdk.builder()
                     .setTracerProvider(provider)
