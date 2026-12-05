@@ -26,10 +26,11 @@ homeBuddy moves to one central Compose project (root change [`add-homebuddy-cent
 ### Modified Capabilities
 
 - `compose-deployment`: HTTPS and certificate state move to the central edge, the UI and infrastructure routing change, the identity and metrics networks change, and the override file and release build change. The service gains the central-stack, network, Kafka, hardening, and secret requirements.
+- `local-kafka`: the broker loses its host endpoint and is reachable from containers only.
 
 ## Impact
 
-- `docker-compose.yml`, `docker-compose.override.yml` (removed), `.env.example`, `ui/` (nginx configuration and port), `README.md` (production deployment and network instructions), `docs/ARCHITECTURE.md`.
+- `docker-compose.yml`, `docker-compose.override.yml` (removed), `.env.example`, `ui/` (nginx configuration and port), `README.md` (production deployment and network instructions), `docs/ARCHITECTURE.md`, the three module READMEs, and the scope note of `docs/HOMEBUDDY_IDENTITY_MIGRATION.md`.
 - No change to application behavior, the API, the document flow, the Kafka topics, or the database schema. Statement uploads of up to 15 MiB pass the edge's 16 MiB body limit for finanzBuddy (root capability `homebuddy-edge`); the application itself is unchanged.
 - Depends on the root bootstrap, shared networks, and build file of `add-homebuddy-central-stack`, and on `adopt-auth-central-stack` for the identity service.
 - The root capabilities `homebuddy-stack`, `homebuddy-edge`, `homebuddy-container-hardening`, and `homebuddy-deployment` are referenced, not restated.

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the local Kafka broker environment used by the Compose stack and the connectivity contract for containerized services and host-run development tools.
+Defines the local Kafka broker environment used by the Compose stack and its connectivity contract.
 
 ## Requirements
 

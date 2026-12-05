@@ -41,3 +41,8 @@
 - [x] 6.1 Update the `compose-smoke-test` job of `ci.yml` for the service key `finanzbuddy-minio` and the current volume: seed data as the service user, start the service, and check owner and content. The upgrade of a root-owned legacy volume is no longer tested: no data is migrated, and the non-root service cannot write to such a volume.
   - Result: All steps of the job pass in a throwaway project; a root-owned seeded volume leaves the service unhealthy (`/data` not writable).
 - [x] 6.2 Document in `README.md` that the central stack is for fresh installations and that releases from before it cannot run in it.
+
+## 7. Specification and instructions
+
+- [x] 7.1 Add the `local-kafka` spec delta: replace the host endpoint requirement with access from containers only, and make the Purpose of the main spec neutral.
+- [x] 7.2 Bring `api-gateway/README.md`, `parser-service/README.md`, and `ui/README.md` in line with the central stack, and state in `docs/HOMEBUDDY_IDENTITY_MIGRATION.md` that it applies to the earlier standalone stack only.
