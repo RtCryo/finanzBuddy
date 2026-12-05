@@ -35,3 +35,9 @@
   - Result: The root configuration lists the seven containers, none with `ports`, and Kafka has only the `INTERNAL` and `CONTROLLER` listeners.
 - [x] 5.3 Run the root hardening check on the finanzBuddy containers and record the result.
   - Result: `scripts/ci/check-hardening.sh` passes all seven containers in the default and build modes, with no exception.
+
+## 6. Review findings
+
+- [x] 6.1 Update the `compose-smoke-test` job of `ci.yml` for the service key `finanzbuddy-minio` and the current volume: seed data as the service user, start the service, and check owner and content. The upgrade of a root-owned legacy volume is no longer tested: no data is migrated, and the non-root service cannot write to such a volume.
+  - Result: All steps of the job pass in a throwaway project; a root-owned seeded volume leaves the service unhealthy (`/data` not writable).
+- [x] 6.2 Document in `README.md` that the central stack is for fresh installations and that releases from before it cannot run in it.
