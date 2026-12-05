@@ -1,0 +1,37 @@
+# Tasks
+
+## 1. Compose stack
+
+- [x] 1.1 Rename the service keys to `finanzbuddy-postgres`, `finanzbuddy-kafka`, `finanzbuddy-kafka-exporter`, `finanzbuddy-minio`, `finanzbuddy-api-gateway`, `finanzbuddy-parser-service`, and `finanzbuddy-ui`, and update every `depends_on` and `condition` to match.
+- [x] 1.2 Rename the volumes `postgres-data` to `finanzbuddy-postgres-data` and `minio-data` to `finanzbuddy-minio-data`, and update every reference to them.
+- [x] 1.3 Set the networks and aliases of design decision 1: `finanzbuddy-backend` (internal, with the aliases `postgres`, `kafka`, `minio`, and `api-gateway`), `finanzbuddy-identity`, `finanzbuddy-metrics`, and `homebuddy-edge` for the UI. Remove the `default` and `homebuddy` networks.
+- [x] 1.4 Remove the `traefik` service, the `traefik-acme` volume, every `traefik.*` label, and the `profiles` entry. Remove every `ports` entry.
+- [x] 1.5 Add the `x-hardening` and `x-logging` anchors and apply the fields of root decision 8 to every service, with the users, writable paths, and limits of design decision 3.
+- [x] 1.6 Give Kafka its own volume `finanzbuddy-kafka-data` at `/var/lib/kafka/data` and set `KAFKA_LOG_DIRS` to that path.
+- [x] 1.7 Remove the `EXTERNAL` listener from `KAFKA_LISTENERS`, `KAFKA_ADVERTISED_LISTENERS`, and `KAFKA_LISTENER_SECURITY_PROTOCOL_MAP`.
+- [x] 1.8 Check the non-root users of `finanzbuddy-minio` and `finanzbuddy-kafka-exporter`. For each image without one, add the exception with its reason to the root `security/hardening-exceptions.json`.
+  - Result: `finanzbuddy-minio` runs as 1000:1000 and `finanzbuddy-kafka-exporter` as 65534, so neither needs an exception.
+- [x] 1.9 Delete `docker-compose.override.yml`.
+
+## 2. Configuration
+
+- [x] 2.1 `.env.example`: mark `DB_PASSWORD`, `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, and `INTERNAL_API_KEY` with `@generate`. Remove `TRAEFIK_DOMAIN` and `TRAEFIK_ACME_EMAIL`. Keep `FINANZBUDDY_VERSION` at the latest release.
+
+## 3. UI
+
+- [x] 3.1 Switch the UI image to `nginx-unprivileged` and its port to 8080, and update the healthcheck to `http://127.0.0.1:8080/`.
+- [x] 3.2 Change the upstreams to `finanzbuddy-api-gateway:8080` for `/api/` and `auth:8080` for `/api/auth/`, and set `real_ip_header X-Forwarded-For` with `set_real_ip_from` for the private ranges.
+- [x] 3.3 Set `client_max_body_size` for the upload paths so that the 16 MiB edge limit is the only limit.
+
+## 4. Documentation
+
+- [x] 4.1 `README.md`: replace the production HTTPS section with the central workflow (`scripts/homebuddy.sh up`, the CA certificate, `HOMEBUDDY_DOMAIN`), and remove the manual `docker network create` instructions.
+- [x] 4.2 `docs/ARCHITECTURE.md`: update the topology, the network table, and remove the port list; also remove the production profile and the Let's Encrypt description.
+
+## 5. Verification
+
+- [x] 5.1 Run `openspec validate adopt-finanz-central-stack --strict` in this repository.
+- [x] 5.2 With the root change in place, `docker compose -f docker-compose.yml config` in the root workspace lists the seven containers, no `ports` for them, and no `EXTERNAL` listener.
+  - Result: The root configuration lists the seven containers, none with `ports`, and Kafka has only the `INTERNAL` and `CONTROLLER` listeners.
+- [x] 5.3 Run the root hardening check on the finanzBuddy containers and record the result.
+  - Result: `scripts/ci/check-hardening.sh` passes all seven containers in the default and build modes, with no exception.

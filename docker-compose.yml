@@ -1,93 +1,149 @@
-services:
-  traefik:
-    image: traefik:v3.7.19
-    container_name: finanzbuddy-traefik
-    profiles:
-      - production
-    command:
-      - "--providers.docker=true"
-      - "--providers.docker.exposedbydefault=false"
-      - "--entrypoints.web.address=:80"
-      - "--entrypoints.websecure.address=:443"
-      - "--entrypoints.web.http.redirections.entrypoint.to=websecure"
-      - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
-      - "--certificatesresolvers.letsencrypt.acme.httpchallenge=true"
-      - "--certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=web"
-      - "--certificatesresolvers.letsencrypt.acme.email=${TRAEFIK_ACME_EMAIL}"
-      - "--certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json"
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-      - traefik-acme:/letsencrypt
-    depends_on:
-      ui:
-        condition: service_started
-    networks:
-      - homebuddy
+# finanzBuddy service file of the central homeBuddy project (openspec: adopt-finanz-central-stack,
+# root change add-homebuddy-central-stack). The root docker-compose.yml includes this file and starts
+# it in the project `homebuddy`. Start the whole stack from the root workspace with
+# `scripts/homebuddy.sh up`; this file is not meant to run on its own.
+#
+# Networks (design decision 1):
+# - finanzbuddy-backend (internal): PostgreSQL, Kafka, the object storage, the API Gateway, the parser
+#   service, and the Kafka exporter. Each data service is reachable under its old DNS name (`postgres`,
+#   `kafka`, `minio`), and the gateway as `api-gateway`.
+# - finanzbuddy-identity (internal, created by the root bootstrap): the API Gateway validates tokens with
+#   authBuddy's JWKS (`auth`), and the UI proxies /api/ to the gateway over the same network.
+# - finanzbuddy-metrics (internal, created by the root bootstrap): the central Prometheus scrapes the
+#   gateway, the parser service, and the Kafka exporter; they send traces to the central collector.
+# - homebuddy-edge (created by the root bootstrap): the UI is served by the central Traefik.
+#
+# Nothing is published on a host port, in any mode. Local builds come from the root build mode
+# (`scripts/homebuddy.sh up --build`).
 
-  postgres:
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# Baseline of root capability homebuddy-container-hardening, shared by every container here.
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  read_only: true
+  restart: unless-stopped
+  logging: *default-logging
+
+services:
+  finanzbuddy-postgres:
+    <<: *hardening
     image: postgres:18-alpine
     container_name: finanzbuddy-postgres
+    # The image's postgres user. The data volume is owned by it, so no init container is needed.
+    user: "70:70"
+    tmpfs:
+      - /var/run/postgresql
+      - /tmp
+    mem_limit: 512m
+    pids_limit: 256
     environment:
       POSTGRES_DB: ${DB_NAME}
       POSTGRES_USER: ${DB_USER}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
     volumes:
-      - postgres-data:/var/lib/postgresql
+      - finanzbuddy-postgres-data:/var/lib/postgresql
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB" ]
       interval: 5s
       timeout: 5s
       retries: 5
+    networks:
+      finanzbuddy-backend:
+        aliases:
+          - postgres
 
-  kafka:
+  finanzbuddy-kafka:
+    <<: *hardening
     image: apache/kafka:4.4.0
     container_name: finanzbuddy-kafka
+    # The image's kafka user (UID 1000).
+    user: "1000"
+    # The entrypoint writes server.properties and the log4j files into /opt/kafka/config on every
+    # start (from the defaults in /etc/kafka/docker), and the broker writes its logs next to it.
+    # A tmpfs keeps the owner of the directory it covers (root), so the kafka user is named.
+    tmpfs:
+      - /tmp
+      - /opt/kafka/config:uid=1000,gid=1000
+      - /opt/kafka/logs:uid=1000,gid=1000
+    mem_limit: 1g
+    pids_limit: 512
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
-      KAFKA_LISTENERS: CONTROLLER://0.0.0.0:9093,INTERNAL://0.0.0.0:9092,EXTERNAL://0.0.0.0:29092
-      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:29092
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT
+      # One listener inside the Docker network; no host client reaches Kafka.
+      KAFKA_LISTENERS: CONTROLLER://0.0.0.0:9093,INTERNAL://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      # The image writes its log under /tmp by default, which is a tmpfs here.
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    volumes:
+      - finanzbuddy-kafka-data:/var/lib/kafka/data
     healthcheck:
       test: [ "CMD", "/opt/kafka/bin/kafka-broker-api-versions.sh", "--bootstrap-server", "localhost:9092" ]
       interval: 10s
       timeout: 5s
       retries: 10
       start_period: 20s
+    networks:
+      finanzbuddy-backend:
+        aliases:
+          - kafka
 
-  kafka-exporter:
+  finanzbuddy-kafka-exporter:
+    <<: *hardening
     image: danielqsj/kafka-exporter:v1.11.0
     container_name: finanzbuddy-kafka-exporter
+    # The image's configured user is nobody (UID 65534).
+    user: "65534"
+    tmpfs:
+      - /tmp
+    mem_limit: 128m
+    pids_limit: 64
     command:
       - "--kafka.server=kafka:9092"
       - "--kafka.version=4.3.1"
       - "--kafka.labels=cluster=finanzbuddy-local"
+    healthcheck:
+      test: [ "CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9308/healthz" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
     depends_on:
-      kafka:
+      finanzbuddy-kafka:
         condition: service_healthy
     networks:
-      - default
-      - finanzbuddy-metrics
+      finanzbuddy-backend: {}
+      finanzbuddy-metrics: {}
 
-  minio:
-    # S3-compatible object storage. Replaced the unmaintained bitnamilegacy/minio image with
-    # SeaweedFS (Apache-2.0, actively maintained). The service keeps the "minio" name and MINIO_*
-    # env vars so the api-gateway/parser-service S3 client (io.minio) works unchanged. The S3
-    # gateway is bound to port 9000 to preserve MINIO_ENDPOINT. AWS credential env vars configure
-    # SeaweedFS S3 auth; buckets are created on demand by the api-gateway at startup.
+  finanzbuddy-minio:
+    <<: *hardening
+    # S3-compatible object storage: SeaweedFS (Apache-2.0). The service keeps the `minio` alias and
+    # the MINIO_* variables so that the S3 client of the gateway and the parser works unchanged.
     image: chrislusf/seaweedfs:4.53
     container_name: finanzbuddy-minio
+    # The image's seaweed user. Started as non-root, the entrypoint skips its chown and su-exec step
+    # (which would need capabilities); a new volume takes the ownership of /data from the image.
+    user: "1000:1000"
+    tmpfs:
+      - /tmp
+    mem_limit: 512m
+    pids_limit: 256
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
@@ -98,7 +154,7 @@ services:
       - -s3
       - -s3.port=9000
     volumes:
-      - minio-data:/data
+      - finanzbuddy-minio-data:/data
     healthcheck:
       # Use 127.0.0.1 (not localhost): the S3 server listens on IPv4 only, and busybox wget
       # resolves localhost to ::1 first, which refuses the connection.
@@ -107,16 +163,27 @@ services:
       timeout: 5s
       retries: 5
       start_period: 20s
+    networks:
+      finanzbuddy-backend:
+        aliases:
+          - minio
 
-  api-gateway:
+  finanzbuddy-api-gateway:
+    <<: *hardening
     image: ghcr.io/rtcryo/finanzbuddy-api-gateway:${FINANZBUDDY_VERSION:?Set FINANZBUDDY_VERSION to a released version (see .env.example)}
     container_name: finanzbuddy-api-gateway
+    # Non-root user of the image.
+    user: app
+    tmpfs:
+      - /tmp
+    mem_limit: 768m
+    pids_limit: 512
     depends_on:
-      postgres:
+      finanzbuddy-postgres:
         condition: service_healthy
-      kafka:
+      finanzbuddy-kafka:
         condition: service_healthy
-      minio:
+      finanzbuddy-minio:
         condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: local
@@ -137,22 +204,37 @@ services:
       # (root capability homebuddy-tracing).
       MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://homebuddy-alloy:4318/v1/traces
       MANAGEMENT_TRACING_SAMPLING_PROBABILITY: ${API_GATEWAY_TRACING_SAMPLING_PROBABILITY:-1.0}
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/actuator/health || exit 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
     networks:
-      - default
-      - finanzbuddy-identity
-      - finanzbuddy-metrics
+      finanzbuddy-backend:
+        aliases:
+          - api-gateway
+      finanzbuddy-identity: {}
+      finanzbuddy-metrics: {}
 
-  parser-service:
+  finanzbuddy-parser-service:
+    <<: *hardening
     image: ghcr.io/rtcryo/finanzbuddy-parser-service:${FINANZBUDDY_VERSION:?Set FINANZBUDDY_VERSION to a released version (see .env.example)}
     container_name: finanzbuddy-parser-service
+    # Non-root user of the image.
+    user: app
+    tmpfs:
+      - /tmp
+    mem_limit: 768m
+    pids_limit: 512
     depends_on:
-      postgres:
+      finanzbuddy-postgres:
         condition: service_healthy
-      kafka:
+      finanzbuddy-kafka:
         condition: service_healthy
-      minio:
+      finanzbuddy-minio:
         condition: service_healthy
-      api-gateway:
+      finanzbuddy-api-gateway:
         condition: service_started
     environment:
       SPRING_PROFILES_ACTIVE: local
@@ -175,54 +257,55 @@ services:
       # (root capability homebuddy-tracing).
       MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://homebuddy-alloy:4318/v1/traces
       MANAGEMENT_TRACING_SAMPLING_PROBABILITY: ${PARSER_SERVICE_TRACING_SAMPLING_PROBABILITY:-1.0}
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/actuator/health || exit 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
     networks:
-      - default
-      - finanzbuddy-metrics
+      finanzbuddy-backend: {}
+      finanzbuddy-metrics: {}
 
-  ui:
+  finanzbuddy-ui:
+    <<: *hardening
     image: ghcr.io/rtcryo/finanzbuddy-ui:${FINANZBUDDY_VERSION:?Set FINANZBUDDY_VERSION to a released version (see .env.example)}
     container_name: finanzbuddy-ui
+    # Unprivileged nginx (user nginx, UID 101), listening on 8080. Served by the central Traefik.
+    user: "101"
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+    mem_limit: 64m
+    pids_limit: 64
     depends_on:
-      api-gateway:
+      finanzbuddy-api-gateway:
         condition: service_started
-    labels:
-      - "traefik.enable=true"
-      - "traefik.docker.network=homebuddy"
-      - "traefik.http.routers.finanzbuddy.rule=Host(`${TRAEFIK_DOMAIN}`)"
-      - "traefik.http.routers.finanzbuddy.entrypoints=websecure"
-      - "traefik.http.routers.finanzbuddy.tls.certresolver=letsencrypt"
-      - "traefik.http.services.finanzbuddy.loadbalancer.server.port=80"
     networks:
-      default:
-      homebuddy:
-        aliases:
-          - finanzbuddy-ui
+      homebuddy-edge: {}
+      finanzbuddy-identity: {}
     healthcheck:
-      test: [ "CMD", "wget", "-q", "--spider", "http://127.0.0.1/" ]
+      test: [ "CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/" ]
       interval: 30s
       timeout: 3s
       start_period: 5s
       retries: 3
 
 volumes:
-  postgres-data:
-  minio-data:
-  traefik-acme:
+  # Named with the service prefix: Compose volume keys are scoped to the project `homebuddy`.
+  finanzbuddy-postgres-data:
+  finanzbuddy-minio-data:
+  finanzbuddy-kafka-data:
 
 networks:
-  homebuddy:
+  finanzbuddy-backend:
+    internal: true
+  homebuddy-edge:
     external: true
-    name: homebuddy
-  # Internal-only network shared with authBuddy for the JWKS fetch (root
-  # capability homebuddy-deployment). Create it once per host:
-  #   docker network create --internal finanzbuddy-identity
+    name: homebuddy-edge
   finanzbuddy-identity:
     external: true
     name: finanzbuddy-identity
-  # Internal-only network shared only with the central Prometheus, which scrapes
-  # the metrics targets (root capability homebuddy-monitoring). Create it once
-  # per host:
-  #   docker network create --internal finanzbuddy-metrics
   finanzbuddy-metrics:
     external: true
     name: finanzbuddy-metrics

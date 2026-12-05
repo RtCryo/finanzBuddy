@@ -122,7 +122,7 @@ outbox publish (api-gateway, child of the stored context; scheduled relay)
 Rule create and update requests accept an existing owned tag ID or a new tag name. The Gateway resolves a new name and saves the rule within one transaction, so failures roll back both.
 Category conditions may also request new personal category names. The Gateway validates that each name belongs to a Category condition and saves those dictionary entries with the rule in the same transaction. Rule authoring never assigns a transaction category or creates a category version.
 
-The UI sends API requests to `/api`. Vite and Nginx proxy `/api/auth/` to authBuddy (`localhost:8090` in development; `auth:8080` on the shared network), and other `/api/` requests to the gateway. The auth rule precedes the general API rule. Gateway `/auth/**` routes do not exist.
+The UI sends API requests to `/api`. Vite and Nginx proxy `/api/auth/` to authBuddy (`auth:8080` over the internal `finanzbuddy-identity` network), and other `/api/` requests to the gateway. The auth rule precedes the general API rule. Gateway `/auth/**` routes do not exist.
 
 | Route | Authentication | Purpose |
 |---|---|---|
@@ -154,15 +154,15 @@ The history tag query uses repeated bare IDs, for example `GET /transactions?tag
 | Object storage | SeaweedFS S3 gateway in Compose, accessed through the MinIO Java client |
 | Event transport | Apache Kafka 4.3.2 in single-node KRaft mode in the Compose stack |
 | UI runtime | Node 26 build stage and Nginx static runtime |
-| Deployment | Docker Compose; optional production Traefik profile for HTTPS termination |
+| Deployment | Docker Compose service file of the central homeBuddy project; the root Traefik terminates HTTPS |
 
 The exact dependency versions and environment-variable defaults live in `ui/package.json`, the module POMs, `docker-compose.yml`, and the application configuration files.
 
 ## Local development and deployment
 
-For local development, create the external `homebuddy` network and the internal `finanzbuddy-identity` and `finanzbuddy-metrics` networks (`docker network create --internal finanzbuddy-identity` and `docker network create --internal finanzbuddy-metrics`), start authBuddy, create `.env` from `.env.example`, and run `docker compose up --build` from this repository root. The stack fails to start with a message naming the missing network if either is absent. `docker-compose.override.yml` is loaded automatically and publishes local ports for PostgreSQL (`5432`), Kafka (`29092`), SeaweedFS S3 (`9000`), the gateway (`8080`), UI (`3000`). Prometheus (`9090`) and Grafana (`3001`) belong to the root homeBuddy stack.
+For local development, run `scripts/homebuddy.sh up --build` in the workspace root. The bootstrap creates the internal `finanzbuddy-identity` and `finanzbuddy-metrics` networks, the external `homebuddy-edge` network, and the local certificate authority. `https://finanz.localhost` serves the UI. No other host port is published. The stack fails to start with a message naming the missing network if the bootstrap has not run.
 
-For a shared host, the root homeBuddy stack provides the only Traefik on ports 80/443. The finanzBuddy UI has labels for `TRAEFIK_DOMAIN` and `traefik.docker.network=homebuddy`; it joins that network as `finanzbuddy-ui`. The gateway does not join `homebuddy`: it reaches authBuddy's JWKS as `auth` over the internal `finanzbuddy-identity` network, shared only with authBuddy, so no other stack can reach it, while product data services stay on the private Compose network. The service-local `production` Traefik profile is for standalone deployment only. The exporter and application services are not published as host ports in production; the central Prometheus reaches the gateway, parser, and exporter over `finanzbuddy-metrics`, and the gateway and parser send traces to the central collector over the same network.
+The finanzBuddy UI joins `homebuddy-edge` as `finanzbuddy-ui`, and it joins `finanzbuddy-identity`. The gateway joins `finanzbuddy-identity`, `finanzbuddy-metrics`, and the internal `finanzbuddy-backend` network. It reaches authBuddy's JWKS as `auth` over `finanzbuddy-identity`, which is shared only with authBuddy, so no other stack can reach it. The data services stay on `finanzbuddy-backend`, which no UI joins. The exporter and application services publish no host port; the central Prometheus reaches the gateway, parser, and exporter over `finanzbuddy-metrics`, and the gateway and parser send traces to the central collector over the same network.
 
 ## Delivery and releases
 
@@ -179,8 +179,7 @@ finanzBuddy follows the root capability `homebuddy-delivery`: one `ci` check on 
 ├── openspec/
 │   ├── specs/         # Current capability requirements
 │   └── changes/       # Active and archived change plans
-├── docker-compose.yml
-└── docker-compose.override.yml
+└── docker-compose.yml
 ```
 
 ## Change and documentation guidance
