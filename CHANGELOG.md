@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.0.0](https://github.com/RtCryo/finanzBuddy/compare/v1.0.0...v2.0.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* **deploy:** join the central homeBuddy stack ([#136](https://github.com/RtCryo/finanzBuddy/issues/136))
+
+### Features
+
+* **deploy:** join the central homeBuddy stack ([#136](https://github.com/RtCryo/finanzBuddy/issues/136)) ([8556b08](https://github.com/RtCryo/finanzBuddy/commit/8556b08d507c7e537f02c605a291734391ef02f8))
+* **tracing:** trace uploads through the outbox, Kafka, and parser ([#125](https://github.com/RtCryo/finanzBuddy/issues/125)) ([7d9c5b6](https://github.com/RtCryo/finanzBuddy/commit/7d9c5b6efc2dcd961ac7a4aefce471e302b0ddd6))
+
+
+### Bug fixes
+
+* **deps:** update dependency org.springframework.boot:spring-boot-starter-parent to v4.2.0 ([#132](https://github.com/RtCryo/finanzBuddy/issues/132)) ([ee5e999](https://github.com/RtCryo/finanzBuddy/commit/ee5e9995c26eaca6b615a7bd65d894a5216d4b19))
+* **deps:** update dependency react-router-dom to v7.18.7 ([#130](https://github.com/RtCryo/finanzBuddy/issues/130)) ([d6bca70](https://github.com/RtCryo/finanzBuddy/commit/d6bca70ab63f550a9b3245a6482fcb1e2a4fb02f))
+
 ## 1.0.0 (2026-11-15)
 
 
