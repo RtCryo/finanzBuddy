@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the local Kafka broker environment used by the Compose stack and the connectivity contract for containerized services and host-run development tools.
+Defines the local Kafka broker environment used by the Compose stack and its connectivity contract.
 
 ## Requirements
 
@@ -12,17 +12,6 @@ The local Compose environment SHALL provide a single-node Kafka broker using KRa
 #### Scenario: Start the local messaging infrastructure
 - **WHEN** a developer starts the Kafka service through Docker Compose
 - **THEN** the broker starts in KRaft mode without a ZooKeeper container
-
-### Requirement: Kafka is reachable from containers and the host
-The local Kafka broker SHALL advertise a container-network endpoint at `kafka:9092` and a host endpoint at `localhost:29092` so clients connecting through each listener receive a reachable broker address.
-
-#### Scenario: Containerized services connect to Kafka
-- **WHEN** the API Gateway or parser-service connects using `kafka:9092`
-- **THEN** it can produce or consume Kafka records over the Compose network
-
-#### Scenario: Host-run development service connects to Kafka
-- **WHEN** a service or Kafka tool runs on the host and connects using `localhost:29092`
-- **THEN** it can produce or consume Kafka records through the published external listener
 
 ### Requirement: Application startup waits for Kafka readiness
 The Compose environment SHALL report Kafka healthy only after it accepts Kafka protocol requests, and application services that depend on Kafka SHALL wait for that healthy state before starting.
@@ -35,8 +24,23 @@ The Compose environment SHALL report Kafka healthy only after it accepts Kafka p
 - **WHEN** the broker begins accepting Kafka protocol requests
 - **THEN** Kafka is marked healthy and Kafka-dependent application services may start
 
+### Requirement: Kafka is reachable from containers only
+The Kafka broker SHALL advertise one client endpoint, `kafka:9092`, on `finanzbuddy-backend`, and SHALL NOT advertise or publish a host endpoint. Kafka tools used in development SHALL run inside the broker container or in a container on that network.
+
+#### Scenario: Containerized services connect to Kafka
+- **WHEN** the API Gateway or parser-service connects using `kafka:9092`
+- **THEN** it can produce or consume Kafka records over `finanzbuddy-backend`
+
+#### Scenario: A developer inspects the broker
+- **WHEN** a developer runs `kafka-topics.sh --bootstrap-server localhost:9092 --list` inside `finanzbuddy-kafka`
+- **THEN** the topics are listed
+
+#### Scenario: A host client has no endpoint
+- **WHEN** a Kafka client on the host connects to `localhost:29092`
+- **THEN** the connection is refused
+
 ## Related implementation and history
 
 - Documentation: [deployment and Kafka map](../../../docs/README.md#subsystem-map), [architecture](../../../docs/ARCHITECTURE.md)
-- Implementation: [`docker-compose.yml`](../../../docker-compose.yml), [`docker-compose.override.yml`](../../../docker-compose.override.yml), [`KafkaConfig.java`](../../../parser-service/src/main/java/com/finanzbuddy/parser/config/KafkaConfig.java)
-- History: [Compose Kafka migration](../../changes/archive/2026-09-30-migrate-compose-kafka-to-apache-kafka/)
+- Implementation: [`docker-compose.yml`](../../../docker-compose.yml), [`KafkaConfig.java`](../../../parser-service/src/main/java/com/finanzbuddy/parser/config/KafkaConfig.java)
+- History: [Compose Kafka migration](../../changes/archive/2026-09-30-migrate-compose-kafka-to-apache-kafka/), [central stack](../../changes/archive/2026-12-05-adopt-finanz-central-stack/)

@@ -27,17 +27,22 @@ Documentation map: [UI implementation, capabilities, and history](../docs/README
 
 - Node.js 26+ (the production image uses `node:26-alpine`)
 - npm
-- A running API Gateway at `http://localhost:8080` and authBuddy at `http://localhost:8090` for local development (see the root [`docker-compose.yml`](../docker-compose.yml))
 
 ## Local development
+
+The UI runs as part of the central homeBuddy stack. From the homeBuddy workspace root, `scripts/homebuddy.sh up --build` builds it from this working tree. Import the homeBuddy CA (see the workspace README) and open `https://finanz.localhost`.
+
+The checks need no backend:
 
 ```bash
 cd ui
 npm install
-npm run dev
+npm run lint
+npm run test
+npm run build
 ```
 
-The Vite dev server starts on `http://localhost:5173`. It proxies `/api/auth/` to authBuddy and other `/api/` requests to the API Gateway.
+`npm run dev` still starts the Vite dev server on `http://localhost:5173`. It proxies `/api/auth/` to authBuddy and other `/api/` requests to the API Gateway, but the central stack publishes no port for either, so these requests fail unless the two variables below point at servers that you run yourself.
 
 ## Available scripts
 
@@ -64,31 +69,17 @@ Create `ui/.env` if you need to override the proxy target:
 VITE_API_PROXY_TARGET=http://localhost:8080
 ```
 
-The backend service key and authBuddy JWKS settings are configured in the root `.env` file for the Docker Compose stack. See [`.env.example`](../.env.example).
+The backend service key and authBuddy JWKS settings of the stack are configured in `finanzBuddy/.env`, which the root bootstrap creates from [`.env.example`](../.env.example).
 
 ## Docker
 
-Build the production image:
+Build the image alone from the repository root:
 
 ```bash
-podman build -t finanzbuddy-ui ./ui
+docker build -t finanzbuddy-ui ./ui
 ```
 
-Or build it via Docker Compose:
-
-```bash
-docker compose build ui
-```
-
-Run the full stack (the `ui` service depends on `api-gateway`):
-
-```bash
-# From the repository root
-cp .env.example .env   # fill in INTERNAL_API_KEY
-docker compose up -d
-```
-
-The UI is served on port `3000`, proxies `/api/auth/` to `auth:8080` on `homebuddy`, and sends other `/api/` requests to the API Gateway on the private Compose network. Start the [homeBuddy network and authBuddy](../docs/HOMEBUDDY_IDENTITY_MIGRATION.md) first.
+In the central stack, `scripts/homebuddy.sh up --build` builds and starts it. Its nginx listens on port 8080 behind the central Traefik, proxies `/api/auth/` to `auth:8080` over `finanzbuddy-identity`, and sends other `/api/` requests to `finanzbuddy-api-gateway:8080` over the same network, except `/api/actuator` and `/api/internal`, which return 404. No host port is published.
 
 ## Project structure
 

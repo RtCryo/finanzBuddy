@@ -43,34 +43,25 @@ For a navigable map of module documentation, implementation areas, current capab
 
 ## Quick start (local development)
 
-Run the full stack from the repository root:
+Run the central homeBuddy stack from the workspace root, in build mode:
 
 ```bash
-docker network create homebuddy
-docker network create --internal finanzbuddy-identity
-cp .env.example .env   # fill in INTERNAL_API_KEY
-docker compose up --build
+scripts/homebuddy.sh up --build
 ```
 
-Start authBuddy before the finanzBuddy UI; see the [identity migration runbook](docs/HOMEBUDDY_IDENTITY_MIGRATION.md). `docker compose` automatically loads `docker-compose.override.yml`, which publishes the
-localhost ports. The UI is served on `http://localhost:3000` and the API Gateway on
-`http://localhost:8080`. No domain or TLS certificate is required for local development.
+The bootstrap creates the networks and the local certificate authority, generates the secrets in `.env`, and builds the finanzBuddy components from this working tree. Import `secrets/tls/homebuddy-ca.crt` on the device, then open `https://finanz.localhost`. No host port is published; reach a database or the broker with `docker exec`. authBuddy is part of the same stack and handles registration and sign-in.
 
 ### Monitoring
 
-finanzBuddy has no Prometheus or Grafana of its own. The root homeBuddy stack (`docker compose up -d`
+finanzBuddy has no Prometheus or Grafana of its own. The root homeBuddy stack (`scripts/homebuddy.sh up`
 in the workspace root, see its README) runs the central Prometheus and Grafana, which scrape the
 API Gateway, the parser service, and the Kafka exporter over the internal `finanzbuddy-metrics`
-network. Create that network once per host before starting this stack:
+network. The root bootstrap creates that network.
 
-```bash
-docker network create --internal finanzbuddy-metrics
-```
-
-Open Grafana at <http://localhost:3001> and use the **finanzBuddy** folder. Its dashboards (Health
+Open Grafana at <https://monitoring.localhost> and use the **finanzBuddy** folder. Its dashboards (Health
 Overview, Application Operations, API Gateway, Parser Service, and Kafka) are provisioned from the
-root repository's `monitoring/grafana/dashboards/finanzbuddy/`. Prometheus is at
-<http://localhost:9090>; the finanzBuddy targets are the jobs `finanzbuddy-api-gateway`,
+root repository's `monitoring/grafana/dashboards/finanzbuddy/`. Prometheus publishes no host
+port; query it from Grafana. The finanzBuddy targets are the jobs `finanzbuddy-api-gateway`,
 `finanzbuddy-parser-service`, and `finanzbuddy-kafka-exporter`.
 
 Application file-type labels use the bounded values `CSV`, `PDF`, `XML`, or `OTHER`; no user or
@@ -81,37 +72,15 @@ served to browsers.
 If an earlier checkout ran its own Prometheus and Grafana, remove their old volumes once the central
 stack works: `docker volume rm finanzbuddy_prometheus-data finanzbuddy_grafana-data`.
 
-## Production deployment (HTTPS via Traefik)
+## Deployment (central homeBuddy stack)
 
-The root homeBuddy stack provides the shared [Traefik](https://traefik.io/) proxy for multi-product hosting on ports 80 and 443. The finanzBuddy UI joins `homebuddy` as `finanzbuddy-ui`; its labels route `TRAEFIK_DOMAIN` through the shared proxy. The service-local Traefik profile below is for a standalone finanzBuddy host only. The UI and API Gateway are not published on host ports; `/api/auth/` goes to authBuddy and other `/api/` traffic goes to the gateway.
+finanzBuddy is a service file of the central project `homebuddy` in the workspace root. The root Traefik is the only entry point: it serves `https://finanz.<HOMEBUDDY_DOMAIN>` on the home network with the local homeBuddy certificate authority (see the root README). This repository has no Traefik, no production profile, and no published host port.
 
-Prerequisites:
-
-- A public DNS `A`/`AAAA` record for your domain resolving to the deployment host.
-- Inbound TCP ports 80 and 443 reachable from the internet (port 80 is required for ACME
-  HTTP-01 validation and the HTTP→HTTPS redirect).
-- `.env` populated with `INTERNAL_API_KEY`, `AUTH_JWKS_URI`, `AUTH_ISSUER`, strong unique values for
-  `DB_PASSWORD` and `MINIO_ROOT_PASSWORD` (do not keep the local defaults in production),
-  and the production values for `TRAEFIK_DOMAIN` (your real domain) and
-  `TRAEFIK_ACME_EMAIL` (a real contact email).
-
-For a standalone host, start the production stack from the repository root:
-
-```bash
-docker compose -f docker-compose.yml --profile production pull
-docker compose -f docker-compose.yml --profile production up -d
-```
-
-Production runs the released images `ghcr.io/rtcryo/finanzbuddy-api-gateway`, `-parser-service`, and `-ui`,
-pinned by `FINANZBUDDY_VERSION` in `.env` (see `.env.example` for the latest release); the file does not build
-and fails naming the variable when it is missing. To roll back, set the previous version and run the same two
-commands; if the newer release added a Liquibase changeset, roll that changeset back first, because an older
-image does not know the newer schema. `docker compose up --build` builds all three components from the working
-tree and tags them `finanzbuddy-<component>:dev`.
-
-The explicit `-f docker-compose.yml` omits `docker-compose.override.yml`, so the local
-host ports are not published, and `--profile production` enables Traefik. The application
-is then served at `https://<TRAEFIK_DOMAIN>`.
+- Set `HOMEBUDDY_DOMAIN` in the root `.env` (default `homebuddy.home.arpa`), import `secrets/tls/homebuddy-ca.crt` on every device, and make the host name resolve to the host.
+- The central stack is for fresh installations: it creates new, empty volumes and migrates nothing from the earlier finanzBuddy stack, so transactions and statement files of that stack do not appear. Its volumes stay on disk.
+- Set `FINANZBUDDY_VERSION` in `.env` to a released version, and run `scripts/homebuddy.sh up` in the root workspace. Deploying and rolling back between releases made for the central stack are the same step. A release made before the move to the central stack cannot run in it: its UI listens on port 80, and the central stack expects 8080. To go back across that boundary, run `scripts/homebuddy.sh down`, check out the previous commits of the four repositories, and start the earlier stacks; their volumes are unchanged, and data entered in the central stack stays in its own volumes.
+- Production runs the released images `ghcr.io/rtcryo/finanzbuddy-api-gateway`, `-parser-service`, and `-ui`. The file does not build and fails naming `FINANZBUDDY_VERSION` when the variable is missing. To roll back, set the previous version; if the newer release added a Liquibase changeset, roll that changeset back first, because an older image does not know the newer schema.
+- `scripts/homebuddy.sh up --build` builds all three components from the working tree and tags them `finanzbuddy-<component>:dev`.
 
 Per-module build instructions, environment variables, and API examples:
 

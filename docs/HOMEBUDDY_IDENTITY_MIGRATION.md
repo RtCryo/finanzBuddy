@@ -1,5 +1,9 @@
 # Migrating finanzBuddy to homeBuddy identity
 
+> **Not for the central homeBuddy stack.** The central stack starts with empty volumes, so it has no legacy finanzBuddy users, and none of the steps below apply to it. To carry over accounts only, follow authBuddy's [legacy import runbook](https://github.com/RtCryo/authBuddy/blob/main/docs/MIGRATION.md); finanzBuddy then creates a local owner for each account on its first request.
+>
+> This runbook is for a finanzBuddy database that still holds users with local passwords and runs on the earlier standalone stack, that is, on a release made before the move to the central stack. Its commands, the `homebuddy` network, and its rollback belong to that stack, so use the repository versions of that time, including their copy of authBuddy's import runbook. There is no procedure for moving finanzBuddy data into the central stack.
+
 This runbook covers the finanzBuddy side of the coordinated [homeBuddy rollout](https://github.com/RtCryo/homeBuddy/blob/main/openspec/changes/archive/2026-11-05-establish-homebuddy-platform/proposal.md). Follow the [authBuddy legacy import runbook](https://github.com/RtCryo/authBuddy/blob/main/docs/MIGRATION.md) for the export and import commands. The export contains password hashes; keep it private and delete it after verification.
 
 ## Order of operations

@@ -278,28 +278,27 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Seed a legacy SeaweedFS data volume
+      # The central stack starts with an empty volume (no data migration), so the data is
+      # seeded into the current volume as the service's own non-root user.
+      - name: Seed the SeaweedFS data volume
         run: |
-          docker volume create finanzbuddy_minio-data
-          docker run --rm \
-            --entrypoint /bin/sh \
-            --volume finanzbuddy_minio-data:/data \
-            chrislusf/seaweedfs:3.99 \
-            -ec 'mkdir -p /data/legacy-volume-check && printf legacy > /data/legacy-volume-check/marker'
+          docker compose run --rm --no-deps --no-TTY --entrypoint sh finanzbuddy-minio \
+            -ec 'mkdir -p /data/seed-check && printf seeded > /data/seed-check/marker'
 
       - name: Start SeaweedFS and wait for healthcheck
-        run: docker compose up --detach --wait --wait-timeout 120 minio
+        run: docker compose up --detach --wait --wait-timeout 120 finanzbuddy-minio
 
-      - name: Verify upgraded data volume permissions
+      - name: Verify data volume permissions and content
         run: |
-          docker compose exec --no-TTY minio sh -ec '
+          docker compose exec --no-TTY finanzbuddy-minio sh -ec '
+            test "$(id -u)" = "$(id -u seaweed)"
             test "$(stat -c %u /data)" = "$(id -u seaweed)"
-            test "$(cat /data/legacy-volume-check/marker)" = legacy
+            test "$(cat /data/seed-check/marker)" = seeded
           '
 
       - name: Show SeaweedFS logs on failure
         if: failure()
-        run: docker compose logs minio
+        run: docker compose logs finanzbuddy-minio
 
       - name: Stop services and remove test volumes
         if: always()
