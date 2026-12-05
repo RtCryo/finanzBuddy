@@ -27,6 +27,8 @@ import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator;
 import io.opentelemetry.context.propagation.ContextPropagators;
 import io.opentelemetry.sdk.OpenTelemetrySdk;
 import io.opentelemetry.sdk.trace.SdkTracerProvider;
+import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor;
+import io.opentelemetry.sdk.trace.export.SpanExporter;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -156,7 +158,10 @@ class HomeBuddyJwtDecoderTest {
                     }
                 });
         server.start();
-        SdkTracerProvider provider = SdkTracerProvider.builder().build();
+        SdkTracerProvider provider =
+                SdkTracerProvider.builder()
+                        .addSpanProcessor(SimpleSpanProcessor.create(SpanExporter.noop()))
+                        .build();
         try {
             OpenTelemetrySdk openTelemetry =
                     OpenTelemetrySdk.builder()
