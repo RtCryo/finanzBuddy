@@ -135,7 +135,7 @@ services:
     <<: *hardening
     # S3-compatible object storage: SeaweedFS (Apache-2.0). The service keeps the `minio` alias and
     # the MINIO_* variables so that the S3 client of the gateway and the parser works unchanged.
-    image: chrislusf/seaweedfs:4.53
+    image: chrislusf/seaweedfs:4.56
     container_name: finanzbuddy-minio
     # The image's seaweed user. Started as non-root, the entrypoint skips its chown and su-exec step
     # (which would need capabilities); a new volume takes the ownership of /data from the image.
