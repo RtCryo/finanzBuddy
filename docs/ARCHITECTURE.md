@@ -122,7 +122,7 @@ outbox publish (api-gateway, child of the stored context; scheduled relay)
 Rule create and update requests accept an existing owned tag ID or a new tag name. The Gateway resolves a new name and saves the rule within one transaction, so failures roll back both.
 Category conditions may also request new personal category names. The Gateway validates that each name belongs to a Category condition and saves those dictionary entries with the rule in the same transaction. Rule authoring never assigns a transaction category or creates a category version.
 
-The UI sends API requests to `/api`. Vite and Nginx proxy `/api/auth/` to authBuddy (`auth:8080` over the internal `finanzbuddy-identity` network), and other `/api/` requests to the gateway. The auth rule precedes the general API rule. Gateway `/auth/**` routes do not exist.
+The UI sends API requests to `/api`. Vite and Nginx proxy `/api/auth/` to authBuddy (`auth:8080` over the internal `finanzbuddy-identity` network), and other `/api/` requests to the gateway. The auth rule precedes the general API rule. Nginx returns 404 for `/api/actuator` and `/api/internal`. Gateway `/auth/**` routes do not exist.
 
 | Route | Authentication | Purpose |
 |---|---|---|

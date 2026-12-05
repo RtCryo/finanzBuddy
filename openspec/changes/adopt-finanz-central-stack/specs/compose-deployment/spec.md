@@ -78,6 +78,17 @@ The UI SHALL run `nginx-unprivileged` and listen on port 8080. Its `/api/auth/` 
 - **WHEN** a device behind the edge sends a request to `/api/`
 - **THEN** the gateway receives, in `X-Forwarded-For`, the address that the edge received for the client (root capability `homebuddy-edge`), not the edge's own address
 
+### Requirement: The UI proxy does not serve internal endpoints
+The UI SHALL NOT serve the gateway's `/internal` paths through its `/api/` proxy, including variants that normalize to them such as `/api/auth/../internal/documents/1/status`. Backend services SHALL keep reaching these paths directly over `finanzbuddy-backend`.
+
+#### Scenario: Internal endpoint through the UI origin
+- **WHEN** a client requests `/api/internal/documents/1/status` or `/api/auth/../internal/documents/1/status` on the finanzBuddy origin, with or without the internal API key
+- **THEN** the response is 404 and the request does not reach the gateway
+
+#### Scenario: Parser reports a status
+- **WHEN** `finanzbuddy-parser-service` calls `http://api-gateway:8080/internal/documents/{id}/status` with the internal API key
+- **THEN** the gateway handles the request
+
 ## MODIFIED Requirements
 
 ### Requirement: Route application requests through one public entry point

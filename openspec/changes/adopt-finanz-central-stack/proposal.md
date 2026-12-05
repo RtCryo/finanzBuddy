@@ -15,6 +15,7 @@ homeBuddy moves to one central Compose project (root change [`add-homebuddy-cent
 - Every container meets the hardening baseline of `homebuddy-container-hardening`, with the users, writable paths, and limits in design.md.
 - `docker-compose.override.yml` is removed. Its host ports are dropped, and local builds move to the root build mode.
 - `.env.example` marks the database, object-storage, and internal API secrets as `@generate`, and drops the Traefik variables.
+- The UI proxy no longer forwards the gateway's `/internal` endpoints; the parser service calls the gateway directly.
 - **BREAKING**: finanzBuddy no longer starts from its own folder, and its UI is no longer published on a host port.
 
 ## Capabilities

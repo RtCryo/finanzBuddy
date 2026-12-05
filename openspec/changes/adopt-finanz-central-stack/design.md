@@ -47,7 +47,7 @@ Volume keys carry the service prefix, because Compose volume keys are scoped to 
 
 ### 4. Edge and UI
 
-The root Traefik serves `finanz.<HOMEBUDDY_DOMAIN>` and `finanz.localhost` (root `homebuddy-edge`). The UI's labels and the service-local Traefik are removed. The UI listens on port 8080 with `nginx-unprivileged`. Its upstreams are `finanzbuddy-api-gateway:8080` for `/api/`, and `auth:8080` for `/api/auth/`, which the UI proxies over `finanzbuddy-identity`. Its `real_ip_header` is `X-Forwarded-For` with `set_real_ip_from` for the private ranges, so that the gateway sees the device address (root decision 9). The UI does not serve `/actuator` (existing requirement, unchanged).
+The root Traefik serves `finanz.<HOMEBUDDY_DOMAIN>` and `finanz.localhost` (root `homebuddy-edge`). The UI's labels and the service-local Traefik are removed. The UI listens on port 8080 with `nginx-unprivileged`. Its upstreams are `finanzbuddy-api-gateway:8080` for `/api/`, and `auth:8080` for `/api/auth/`, which the UI proxies over `finanzbuddy-identity`. Its `real_ip_header` is `X-Forwarded-For` with `set_real_ip_from` for the private ranges, so that the gateway sees the device address (root decision 9). The UI does not serve `/actuator` (existing requirement, unchanged). It answers 404 for `/api/internal` in the same way: only the parser service uses these endpoints, and it calls the gateway directly, while the edge makes the UI proxy reachable from the whole home network.
 
 The 16 MiB request-body limit for statement uploads is applied by the edge (root `homebuddy-edge`, finanzBuddy route), and the gateway's own limit stays as it is.
 

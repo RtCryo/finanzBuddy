@@ -79,7 +79,7 @@ Build the image alone from the repository root:
 docker build -t finanzbuddy-ui ./ui
 ```
 
-In the central stack, `scripts/homebuddy.sh up --build` builds and starts it. Its nginx listens on port 8080 behind the central Traefik, proxies `/api/auth/` to `auth:8080` over `finanzbuddy-identity`, and sends other `/api/` requests to `finanzbuddy-api-gateway:8080` over the same network, except `/api/actuator`, which returns 404. No host port is published.
+In the central stack, `scripts/homebuddy.sh up --build` builds and starts it. Its nginx listens on port 8080 behind the central Traefik, proxies `/api/auth/` to `auth:8080` over `finanzbuddy-identity`, and sends other `/api/` requests to `finanzbuddy-api-gateway:8080` over the same network, except `/api/actuator` and `/api/internal`, which return 404. No host port is published.
 
 ## Project structure
 

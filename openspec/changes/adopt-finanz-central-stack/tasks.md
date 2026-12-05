@@ -22,6 +22,8 @@
 - [x] 3.1 Switch the UI image to `nginx-unprivileged` and its port to 8080, and update the healthcheck to `http://127.0.0.1:8080/`.
 - [x] 3.2 Change the upstreams to `finanzbuddy-api-gateway:8080` for `/api/` and `auth:8080` for `/api/auth/`, and set `real_ip_header X-Forwarded-For` with `set_real_ip_from` for the private ranges.
 - [x] 3.3 Set `client_max_body_size` for the upload paths so that the 16 MiB edge limit is the only limit.
+- [x] 3.4 Answer 404 for `/api/internal` in `nginx.conf`, so that the gateway's internal endpoints are not reachable through the UI.
+  - Result: through the central edge, `/api/internal` and its normalized variants return 404. Sent straight to the UI, a path with `;` reaches the gateway, which rejects it with 400 even with the key. The parser's direct calls still authenticate.
 
 ## 4. Documentation
 

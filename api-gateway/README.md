@@ -193,7 +193,7 @@ at 100. Clients can request successive pages until `page + 1 >= totalPages`.
 Endpoints under `/internal/**` are for trusted backend services (e.g. the parser service)
 and are authenticated with a shared service API key in the `X-Internal-Api-Key` header rather
 than a user JWT. Requests without a valid key receive `401 Unauthorized`. Services on
-`finanzbuddy-backend` call them as `http://api-gateway:8080`, a name that does not resolve on the host.
+`finanzbuddy-backend` call them as `http://api-gateway:8080`, a name that does not resolve on the host. The UI proxy returns 404 for `/api/internal`.
 
 #### Update document status
 
