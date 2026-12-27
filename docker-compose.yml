@@ -107,7 +107,7 @@ services:
 
   finanzbuddy-kafka-exporter:
     <<: *hardening
-    image: danielqsj/kafka-exporter:v1.11.0
+    image: danielqsj/kafka-exporter:v1.12.0
     container_name: finanzbuddy-kafka-exporter
     # The image's configured user is nobody (UID 65534).
     user: "65534"
