@@ -44,7 +44,7 @@ Delete `accounts.csv` when `still_unlinked` is `0`.
 
 ## Verification
 
-- `POST /api/auth/login` and `POST /api/auth/register` on the UI origin reach authBuddy. The gateway does not serve `/auth/**`.
+- Signing in at authBuddy's host brings the user back to finanzBuddy. The UI origin answers `/api/auth/login` and `/api/auth/register` with 404, and the gateway does not serve `/auth/**`. (Releases made before single sign-on posted the password to `/api/auth/login` on the UI origin; use that path with them.)
 - A token with issuer `homebuddy-auth`, audience `finanzbuddy`, and a key in authBuddy's JWKS reaches an owner-scoped endpoint. Wrong issuer, wrong audience, expired, or old HS256 tokens receive 401.
 - An existing user's old password works at authBuddy and their document ownership remains attached to the same numeric `users.id`.
 - `/internal/**` still requires the parser service key.
