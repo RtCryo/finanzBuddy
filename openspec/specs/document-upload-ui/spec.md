@@ -52,8 +52,19 @@ The upload page SHALL say once that uploaded files are only available to the use
 - **WHEN** a user opens the dashboard or the transaction history
 - **THEN** the statement is not shown
 
+### Requirement: Uploads survive the end of a token
+The UI SHALL renew the token before an upload unless it is valid for at least five more minutes. When an upload is refused because the token expired meanwhile, the UI SHALL renew and repeat it once with the same file. The user SHALL NOT have to choose the file again.
+
+#### Scenario: Token expires during a slow upload
+- **WHEN** an upload takes longer than the token is valid and the sign-in is active
+- **THEN** the file is sent once more by itself, and exactly one document is created
+
+#### Scenario: Sign-in has ended
+- **WHEN** the renewal before an upload is refused
+- **THEN** no file is sent, and the user signs in and returns to the upload page
+
 ## Related implementation and history
 
 - Documentation: [UI map](../../../docs/README.md#subsystem-map), [UI README](../../../ui/README.md)
 - Implementation: [`UploadPage.tsx`](../../../ui/src/pages/UploadPage.tsx), [`ui/src/api/documents.ts`](../../../ui/src/api/documents.ts)
-- History: [initial UI](../../changes/archive/2026-09-28-ui/), [shared homeBuddy style](../../changes/archive/2026-12-30-adopt-calendar-ui-style/)
+- History: [initial UI](../../changes/archive/2026-09-28-ui/), [shared homeBuddy style](../../changes/archive/2026-12-30-adopt-calendar-ui-style/), [single sign-on](../../changes/archive/2026-12-30-adopt-single-sign-on/)

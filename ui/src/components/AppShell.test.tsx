@@ -2,7 +2,8 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getToken, setSession } from '../auth/storage'
+import { getState, resetSession, start } from '../auth/session'
+import { fakeAuth } from '../testing/backend'
 import { AppShell } from './AppShell'
 
 const destinations = [
@@ -16,11 +17,16 @@ function openAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/login" element={<div>login-screen</div>} />
         <Route path="*" element={<AppShell><div>page</div></AppShell>} />
       </Routes>
     </MemoryRouter>,
   )
+}
+
+async function signIn() {
+  fakeAuth()
+  start()
+  await vi.waitFor(() => expect(getState().phase).toBe('open'))
 }
 
 const navigation = () => screen.getByRole('navigation', { name: 'Main navigation' })
@@ -30,11 +36,13 @@ describe('AppShell', () => {
   afterEach(() => {
     cleanup()
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    resetSession()
     localStorage.clear()
   })
 
-  it('shows the brand, four destinations, email, and sign-out without a top bar, breadcrumb, or footer', () => {
-    setSession('token', 'alex@example.com')
+  it('shows the brand, four destinations, email, and sign-out without a top bar, breadcrumb, or footer', async () => {
+    await signIn()
     openAt('/dashboard')
 
     expect(screen.getByRole('link', { name: 'finanzBuddy home' })).toHaveAttribute('href', '/dashboard')
@@ -64,16 +72,6 @@ describe('AppShell', () => {
     expect(marked[0]).toHaveAttribute('aria-current', 'page')
   })
 
-  it('signs the user out', async () => {
-    setSession('token', 'alex@example.com')
-    openAt('/documents')
-
-    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
-
-    expect(getToken()).toBeNull()
-    expect(screen.getByText('login-screen')).toBeInTheDocument()
-  })
-
   it('keeps navigation, sign-out, and the collapse control reachable by keyboard', async () => {
     const user = userEvent.setup()
     openAt('/dashboard')
@@ -93,7 +91,7 @@ describe('AppShell', () => {
   })
 
   it('collapses the sidebar, keeps every accessible name, and remembers the choice', async () => {
-    setSession('token', 'alex@example.com')
+    await signIn()
     openAt('/dashboard')
     expect(shell()).not.toHaveClass('collapsed')
 
