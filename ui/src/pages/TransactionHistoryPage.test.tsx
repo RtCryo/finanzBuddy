@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -428,37 +428,104 @@ describe('TransactionHistoryPage', () => {
     expect(vi.mocked(getTransactionHistory).mock.lastCall?.[0]).not.toHaveProperty('tagIds')
   })
 
-  it('hides previous rows in place while tag selection and match mode load', async () => {
-    const user = userEvent.setup()
-    const initial = result()
-    let finishSelection!: (value: typeof initial) => void
-    let finishMode!: (value: typeof initial) => void
-    vi.mocked(getTransactionTags).mockResolvedValue([{ id: 4, name: 'Travel' }])
-    vi.mocked(getTransactionHistory).mockImplementation(async (params) => {
-      const tagIds = params?.tagIds
-      const tagMode = params?.tagMode
-      if (!tagIds?.length) return initial
-      return new Promise((resolve) => {
-        if (tagMode === 'OR') finishMode = resolve
-        else finishSelection = resolve
-      })
+  describe('while another result loads', () => {
+    const second = { ...transaction, id: 8, description: 'Second page' }
+    type Answer = { resolve: (value: TransactionHistoryResult) => void; reject: (reason: Error) => void }
+
+    /** The first request answers at once; the test answers every later one. */
+    async function openWithPendingAnswers() {
+      const answers: Answer[] = []
+      vi.mocked(getTransactionTags).mockResolvedValue([{ id: 4, name: 'Travel' }])
+      vi.mocked(getTransactionHistory)
+        .mockResolvedValueOnce(result({ totalElements: 200, totalPages: 10 }))
+        .mockImplementation(() => new Promise((resolve, reject) => { answers.push({ resolve, reject }) }))
+      renderPage()
+      await screen.findByRole('table', { name: 'Transaction history' })
+      return { user: userEvent.setup(), answers }
+    }
+
+    it.each([
+      ['paging', (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('button', { name: 'Next page' }))],
+      ['sorting', (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('button', { name: 'Amount' }))],
+      ['filtering by category', (user: ReturnType<typeof userEvent.setup>) =>
+        user.selectOptions(screen.getByRole('combobox', { name: 'Filter by category' }), 'Housing')],
+      ['filtering by tag', async (user: ReturnType<typeof userEvent.setup>) => {
+        await user.click(screen.getByRole('button', { name: 'Filter by tags, 0 selected' }))
+        await user.click(await screen.findByRole('checkbox', { name: 'Travel' }))
+      }],
+    ])('keeps the rows and page controls while %s', async (_, change) => {
+      const { user, answers } = await openWithPendingAnswers()
+      const table = screen.getByRole('table', { name: 'Transaction history' })
+      await change(user)
+      await waitFor(() => expect(answers).toHaveLength(1))
+
+      expect(screen.getByRole('row', { name: /Monthly rent/ })).toBeInTheDocument()
+      expect(table).toHaveAttribute('aria-busy', 'true')
+      expect(screen.getByRole('status')).toHaveTextContent('Loading transactions…')
+      expect(screen.getByRole('group', { name: 'Pages' })).toBeInTheDocument()
+
+      answers[0].resolve(result({ content: [second], totalElements: 200, totalPages: 10 }))
+      expect(await screen.findByRole('row', { name: /Second page/ })).toBeInTheDocument()
+      expect(screen.queryByRole('row', { name: /Monthly rent/ })).not.toBeInTheDocument()
+      expect(screen.getByRole('table', { name: 'Transaction history' })).toBe(table)
+      expect(table).toHaveAttribute('aria-busy', 'false')
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
     })
-    renderPage()
-    const table = await screen.findByRole('table', { name: 'Transaction history' })
-    await user.click(screen.getByRole('button', { name: 'Filter by tags, 0 selected' }))
-    await user.click(await screen.findByRole('checkbox', { name: 'Travel' }))
-    await waitFor(() => expect(finishSelection).toBeTypeOf('function'))
-    expect(table).toHaveAttribute('aria-hidden', 'true')
-    expect(table.parentElement).toHaveClass('history-results-pending')
-    expect(screen.getByRole('status', { name: '' })).toHaveTextContent('Loading transactions')
-    finishSelection(initial)
-    await waitFor(() => expect(table).toHaveAttribute('aria-hidden', 'false'))
-    await user.click(screen.getByRole('radio', { name: 'Any selected (OR)' }))
-    await waitFor(() => expect(finishMode).toBeTypeOf('function'))
-    expect(table).toHaveAttribute('aria-hidden', 'true')
-    expect(table.parentElement).toHaveClass('history-results-pending')
-    finishMode(initial)
-    await waitFor(() => expect(table).toHaveAttribute('aria-hidden', 'false'))
+
+    it('does not open a row that is about to be replaced', async () => {
+      const { user, answers } = await openWithPendingAnswers()
+      await user.click(screen.getByRole('button', { name: 'Next page' }))
+      await waitFor(() => expect(answers).toHaveLength(1))
+
+      const action = screen.getByRole('button', { name: 'View transaction details: Monthly rent' })
+      expect(action).toHaveAttribute('aria-disabled', 'true')
+      await user.click(screen.getByText('Monthly rent'))
+      action.focus()
+      await user.keyboard('{Enter}')
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+      answers[0].resolve(result({ content: [second], totalElements: 200, totalPages: 10 }))
+      await user.click(await screen.findByText('Second page'))
+      expect(screen.getByRole('dialog', { name: 'Transaction details' })).toBeInTheDocument()
+    })
+
+    it('pages forward repeatedly and ignores an outdated response', async () => {
+      const { user, answers } = await openWithPendingAnswers()
+      const next = screen.getByRole('button', { name: 'Next page' })
+      await user.click(next)
+      await waitFor(() => expect(answers).toHaveLength(1))
+      await user.click(next)
+      await waitFor(() => expect(answers).toHaveLength(2))
+      expect(screen.getByRole('button', { name: 'Page 3' })).toHaveAttribute('aria-current', 'page')
+
+      answers[1].resolve(result({ content: [second], totalElements: 200, totalPages: 10 }))
+      expect(await screen.findByRole('row', { name: /Second page/ })).toBeInTheDocument()
+      expect(screen.getByText('Showing 41–60 of 200 transactions')).toBeInTheDocument()
+      await act(async () => {
+        answers[0].resolve(result({ content: [{ ...transaction, id: 9, description: 'Outdated' }], totalElements: 200, totalPages: 10 }))
+      })
+      expect(screen.queryByRole('row', { name: /Outdated/ })).not.toBeInTheDocument()
+      expect(screen.getByRole('row', { name: /Second page/ })).toBeInTheDocument()
+    })
+
+    it('puts an error with a retry in place of the rows when a page fails', async () => {
+      const { user, answers } = await openWithPendingAnswers()
+      await user.click(screen.getByRole('button', { name: 'Next page' }))
+      await waitFor(() => expect(answers).toHaveLength(1))
+      answers[0].reject(new Error('offline'))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('We could not load your transaction history.')
+      expect(screen.queryByRole('table')).not.toBeInTheDocument()
+      expect(screen.queryByText(/No matching transactions|No transactions available|Showing/)).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page')
+
+      await user.click(screen.getByRole('button', { name: 'Retry' }))
+      expect(screen.getByRole('status')).toHaveTextContent('Loading transactions…')
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      await waitFor(() => expect(answers).toHaveLength(2))
+      answers[1].resolve(result({ content: [second], totalElements: 200, totalPages: 10 }))
+      expect(await screen.findByRole('row', { name: /Second page/ })).toBeInTheDocument()
+    })
   })
 
   it('clamps the final page and restores focus when a saved row leaves active tag results', async () => {

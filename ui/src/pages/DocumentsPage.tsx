@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getDocuments } from '../api/documents'
-import type { DocumentPage } from '../api/documents'
-import { getErrorMessage } from '../api/errors'
 import { AppShell } from '../components/AppShell'
 import { DocumentStatusBadge } from '../components/DocumentStatusBadge'
 import { ErrorNotice } from '../components/ErrorNotice'
@@ -12,6 +10,7 @@ import { PageHeading } from '../components/PageHeading'
 import { Stepper } from '../components/Stepper'
 import { formatDeduplicationSummary, formatInstant } from '../format'
 import type { DocumentStatus } from '../types/document'
+import { useListView } from './useListView'
 
 const statusLabels: Record<DocumentStatus, string> = {
   PENDING: 'Pending',
@@ -24,57 +23,20 @@ export function DocumentsPage() {
   const [page, setPage] = useState(0)
   const [search, setSearch] = useState('')
   const [appliedSearch, setAppliedSearch] = useState('')
-  // The last loaded page stays for its totals; its rows belong to `rowsView`.
-  const [loaded, setLoaded] = useState<DocumentPage | null>(null)
-  const [rowsView, setRowsView] = useState<string | null>(null)
-  const [failure, setFailure] = useState<{ view: string; message: string } | null>(null)
-  const requestId = useRef(0)
   const searchTimer = useRef<number | null>(null)
-
-  // Page and search that the user asked for. While neither its rows nor its error is there, it is loading.
-  const view = JSON.stringify([page, appliedSearch])
-  const error = failure?.view === view ? failure.message : ''
-  const isLoading = rowsView !== view && !error
-  const isLoadingRef = useRef(isLoading)
-  const documents = rowsView === null ? [] : loaded?.content ?? []
+  const load = useCallback(() => getDocuments(page, appliedSearch), [appliedSearch, page])
+  const { loaded, shown, isCurrent, isLoading, error, refresh, retry } = useListView(
+    JSON.stringify([page, appliedSearch]), load, 'We could not load your documents.',
+  )
+  const documents = shown?.content ?? []
   const totalPages = loaded?.totalPages ?? 0
 
-  const refresh = useCallback(async () => {
-    const current = ++requestId.current
-    try {
-      const result = await getDocuments(page, appliedSearch)
-      if (current !== requestId.current) return
-      setLoaded(result)
-      setRowsView(view)
-      setFailure(null)
-    } catch (requestError) {
-      if (current !== requestId.current) return
-      setFailure({ view, message: getErrorMessage(requestError, 'We could not load your documents.') })
-      // Rows of another page would mislead under this page number.
-      setRowsView((shown) => shown === view ? shown : null)
-    }
-  }, [appliedSearch, page, view])
-
   useEffect(() => {
-    isLoadingRef.current = isLoading
-  }, [isLoading])
-
-  useEffect(() => {
-    const initialLoad = window.setTimeout(() => void refresh(), 0)
-    const interval = window.setInterval(() => {
-      // A poll must not discard the answer that the user is waiting for.
-      if (!isLoadingRef.current) void refresh()
-    }, 5000)
-    return () => {
-      window.clearTimeout(initialLoad)
-      window.clearInterval(interval)
-    }
-  }, [refresh])
-
-  function retry() {
-    setFailure(null)
-    void refresh()
-  }
+    // Polling pauses while the user waits, so that it does not discard the awaited answer.
+    if (isLoading) return
+    const interval = window.setInterval(() => void refresh(), 5000)
+    return () => window.clearInterval(interval)
+  }, [isLoading, refresh])
 
   useEffect(() => () => {
     if (searchTimer.current) window.clearTimeout(searchTimer.current)
@@ -109,7 +71,7 @@ export function DocumentsPage() {
             <p className="list-count">
               {isLoading && documents.length > 0
                 ? <span role="status">Loading your documents…</span>
-                : loaded && rowsView === view && `${loaded.totalElements} ${loaded.totalElements === 1 ? 'file' : 'files'}`}
+                : loaded && isCurrent && `${loaded.totalElements} ${loaded.totalElements === 1 ? 'file' : 'files'}`}
             </p>
           </div>
           <label className="field field-inset search-field">

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ErrorNotice } from './ErrorNotice'
 import type { TransactionTag } from '../types/transaction'
 
 export function HistoryTagFilter({ choices, selected, mode, onSelectionChange, onModeChange, error, onRetry }: {
@@ -32,32 +33,29 @@ export function HistoryTagFilter({ choices, selected, mode, onSelectionChange, o
     if (event.key === 'Escape' && open) {
       event.stopPropagation()
       setOpen(false)
-      rootRef.current?.querySelector<HTMLButtonElement>('.history-tag-trigger')?.focus()
+      rootRef.current?.querySelector<HTMLButtonElement>('.select-button')?.focus()
     }
   }}>
-    <button className="history-tag-trigger" type="button" aria-expanded={open}
+    <button className="select-button" type="button" aria-expanded={open}
       aria-controls="history-tag-options" aria-label={`Filter by tags, ${selected.length} selected`}
       onClick={() => setOpen(current => !current)}>
-      <span>{selected.length ? `Tags (${selected.length})` : 'All tags'}</span>
-      <svg className="history-select-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7 5 5 5-5" /></svg>
+      {selected.length ? `Tags (${selected.length})` : 'All tags'}
     </button>
     {open && <div className="history-tag-popover" id="history-tag-options">
       <div className="history-tag-popover-heading">
         <strong>Filter by tags</strong>
         <span>{selected.length} selected</span>
       </div>
-      {error ? <div className="history-tag-popover-error" role="alert">
-        {error} <button type="button" onClick={onRetry}>Retry</button>
-      </div> : choices.length ? <div className="history-tag-options" role="group" aria-label="Choose tags">
-        {choices.map(tag => <label className="history-tag-option" key={tag.id}>
+      {error ? <ErrorNotice message={error} onRetry={onRetry} /> : choices.length ? <div className="history-tag-options" role="group" aria-label="Choose tags">
+        {choices.map(tag => <label className="check-label history-tag-option" key={tag.id}>
           <input type="checkbox" checked={selected.some(item => item.id === tag.id)} onChange={() => toggle(tag)} />
           <span>{tag.name}</span>
         </label>)}
       </div> : <p className="history-tag-empty">No personal tags yet.</p>}
       <fieldset className="history-tag-match">
         <legend>Match selected tags</legend>
-        <label><input type="radio" name="history-tag-mode" checked={mode === 'AND'} onChange={() => onModeChange('AND')} /> All selected (AND)</label>
-        <label><input type="radio" name="history-tag-mode" checked={mode === 'OR'} onChange={() => onModeChange('OR')} /> Any selected (OR)</label>
+        <label className="check-label history-tag-option"><input type="radio" name="history-tag-mode" checked={mode === 'AND'} onChange={() => onModeChange('AND')} /> All selected (AND)</label>
+        <label className="check-label history-tag-option"><input type="radio" name="history-tag-mode" checked={mode === 'OR'} onChange={() => onModeChange('OR')} /> Any selected (OR)</label>
       </fieldset>
     </div>}
   </div>

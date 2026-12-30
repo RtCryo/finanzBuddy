@@ -50,11 +50,17 @@ export function DashboardPage() {
     }
   }, [refresh])
 
+  function retry() {
+    setError('')
+    setIsLoading(metrics === null)
+    void refresh()
+  }
+
   return (
     <AppShell>
       <PageHeading title="Dashboard" />
 
-      {error && <ErrorNotice message={error} onRetry={() => void refresh()} />}
+      {error && <ErrorNotice message={error} onRetry={retry} />}
       {isLoading && <div className="list-state" role="status">Loading your dashboard…</div>}
       {metrics && (
         <section className="summary-grid" aria-label="Dashboard summary">
