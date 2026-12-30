@@ -297,7 +297,7 @@ describe('editors', () => {
     expect(replace).not.toHaveBeenCalled()
   })
 
-  it('saves a transaction that was edited for 40 minutes', async () => {
+  it('saves a transaction that was edited for 40 minutes, with an outage in between', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     open('/transactions')
     await user.click(await screen.findByRole('button', { name: /View transaction details/ }))
@@ -305,13 +305,18 @@ describe('editors', () => {
     const category = await screen.findByRole('combobox', { name: 'Transaction category' })
     await user.selectOptions(category, 'Food')
 
-    await minutes(40)
+    await minutes(14)
+    auth.refresh = () => 'no answer'
+    await minutes(20)
+    expect(category).toHaveValue('Food')
+    auth.refresh = () => grant('after-outage')
+    await minutes(6)
     expect(category).toHaveValue('Food')
     fireEvent.click(screen.getByRole('button', { name: /^Save/ }))
 
     await waitFor(() => expect(requests.find((request) => request.method === 'put')?.url).toBe('/transactions/7'))
     const put = requests.find((request) => request.method === 'put')!
-    expect(put.token).not.toBe('token-1')
+    expect(put.token).toBe('after-outage')
     expect(JSON.parse(put.data as string)).toMatchObject({ category: 'Food' })
     expect(replace).not.toHaveBeenCalled()
   })
