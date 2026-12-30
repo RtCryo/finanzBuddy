@@ -92,23 +92,23 @@ export function DocumentsPage() {
                 <span role="columnheader">Status</span>
               </div>
               {documents.map((document) => (
-                <Link
-                  className="document-row"
-                  key={document.id}
-                  to={`/documents/${document.id}`}
-                  role="row"
-                  aria-label={`Open ${document.originalFilename}, ${statusLabels[document.status]}`}
-                  aria-disabled={isLoading || undefined}
-                  onClick={(event) => { if (isLoading) event.preventDefault() }}
-                >
+                <div className="document-row" key={document.id} role="row">
                   <span className="document-name" role="cell">
+                    <Link
+                      className="row-action"
+                      to={`/documents/${document.id}`}
+                      title={document.originalFilename}
+                      aria-label={`Open ${document.originalFilename}, ${statusLabels[document.status]}`}
+                      aria-disabled={isLoading || undefined}
+                      onClick={(event) => { if (isLoading) event.preventDefault() }}
+                    />
                     <span className="document-file-icon" aria-hidden="true"><DocumentIcon /></span>
-                    <span><strong title={document.originalFilename}>{document.originalFilename}</strong><small>Document ID {document.id}</small>{formatDeduplicationSummary(document) && <small>{formatDeduplicationSummary(document)}</small>}</span>
+                    <span><strong>{document.originalFilename}</strong><small>Document ID {document.id}</small>{formatDeduplicationSummary(document) && <small>{formatDeduplicationSummary(document)}</small>}</span>
                   </span>
                   <span role="cell"><span className="type-chip">{document.type}</span></span>
                   <span role="cell">{formatInstant(document.createdAt)}</span>
                   <span role="cell"><DocumentStatusBadge status={document.status} /></span>
-                </Link>
+                </div>
               ))}
             </div>
           </div>

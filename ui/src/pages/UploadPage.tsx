@@ -144,7 +144,7 @@ export function UploadPage() {
             {file ? (
               <>
                 <span className="drop-zone-icon" aria-hidden="true"><DocumentIcon size={24} /></span>
-                <strong className="selected-filename">{file.name}</strong>
+                <strong>{file.name}</strong>
                 <span className="drop-hint">{formatFileSize(file.size)} · Ready to upload</span>
                 <button className="button button-secondary" type="button" onClick={() => fileInput.current?.click()}>
                   Choose a different file
@@ -192,7 +192,7 @@ export function UploadPage() {
           </button>
         </form>
 
-        <aside className="upload-aside">
+        <aside className="upload-aside" aria-label="About uploading">
           <section className="surface next-steps">
             <h2><span className="aside-check" aria-hidden="true"><CheckIcon size={16} /></span> What happens next?</h2>
             <ol>

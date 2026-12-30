@@ -411,7 +411,7 @@ describe('TransactionHistoryPage', () => {
     vi.mocked(getTransactionTags).mockResolvedValue([{ id: 4, name: 'Travel' }, { id: 5, name: 'Work' }])
     renderPage()
     await screen.findByRole('table', { name: 'Transaction history' })
-    await user.click(screen.getByRole('button', { name: 'Filter by tags, 0 selected' }))
+    await user.click(screen.getByRole('button', { name: 'Filter by tags: All tags' }))
     await user.click(await screen.findByRole('checkbox', { name: 'Travel' }))
     await user.click(screen.getByRole('checkbox', { name: 'Work' }))
     await waitFor(() => expect(getTransactionHistory).toHaveBeenLastCalledWith(expect.objectContaining({
@@ -450,7 +450,7 @@ describe('TransactionHistoryPage', () => {
       ['filtering by category', (user: ReturnType<typeof userEvent.setup>) =>
         user.selectOptions(screen.getByRole('combobox', { name: 'Filter by category' }), 'Housing')],
       ['filtering by tag', async (user: ReturnType<typeof userEvent.setup>) => {
-        await user.click(screen.getByRole('button', { name: 'Filter by tags, 0 selected' }))
+        await user.click(screen.getByRole('button', { name: 'Filter by tags: All tags' }))
         await user.click(await screen.findByRole('checkbox', { name: 'Travel' }))
       }],
     ])('keeps the rows and page controls while %s', async (_, change) => {
@@ -545,7 +545,7 @@ describe('TransactionHistoryPage', () => {
     })
     renderPage()
     await screen.findByRole('table', { name: 'Transaction history' })
-    await user.click(screen.getByRole('button', { name: 'Filter by tags, 0 selected' }))
+    await user.click(screen.getByRole('button', { name: 'Filter by tags: All tags' }))
     await user.click(await screen.findByRole('checkbox', { name: 'Travel' }))
     await user.click(screen.getByRole('button', { name: 'Page 2' }))
     const row = await screen.findByRole('row', { name: /Monthly rent/ })

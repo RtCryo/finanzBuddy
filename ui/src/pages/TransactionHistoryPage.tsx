@@ -324,13 +324,13 @@ function HistoryRow({
       role="row"
       onClick={(event) => {
         if (isDisabled) return
-        const opener = event.currentTarget.querySelector<HTMLButtonElement>('.transaction-row-action')
+        const opener = event.currentTarget.querySelector<HTMLButtonElement>('.row-action')
         if (opener) onSelect(transaction, opener)
       }}
     >
       <span className="transaction-action-cell" role="cell">
         <button
-          className="transaction-row-action"
+          className="row-action"
           type="button"
           aria-label={`View transaction details: ${actionName}`}
           aria-disabled={isDisabled || undefined}

@@ -159,13 +159,14 @@ describe('DocumentsPage', () => {
       expect(screen.getByRole('status')).toHaveTextContent('Loading your documents…')
       expect(screen.getByRole('table')).toHaveAttribute('aria-busy', 'true')
       expect(pages()).toHaveTextContent('Page 2 of 3')
-      expect(row(1)).toHaveAttribute('aria-disabled', 'true')
+      const link = screen.getByRole('link', { name: /file-1.csv/ })
+      expect(link).toHaveAttribute('aria-disabled', 'true')
       // fireEvent returns false when the click was prevented.
-      expect(fireEvent.click(row(1)!)).toBe(false)
+      expect(fireEvent.click(link)).toBe(false)
 
       await act(async () => { answer(pageOf(1, 2)) })
       expect(row(1)).not.toBeInTheDocument()
-      expect(row(2)).not.toHaveAttribute('aria-disabled')
+      expect(screen.getByRole('link', { name: /file-2.csv/ })).not.toHaveAttribute('aria-disabled')
       expect(screen.queryByRole('status')).not.toBeInTheDocument()
     })
 

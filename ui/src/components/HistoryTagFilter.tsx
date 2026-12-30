@@ -29,6 +29,8 @@ export function HistoryTagFilter({ choices, selected, mode, onSelectionChange, o
       : [...selected, tag])
   }
 
+  const selectionText = selected.length ? `Tags (${selected.length})` : 'All tags'
+
   return <div className="history-tag-picker" ref={rootRef} onKeyDown={event => {
     if (event.key === 'Escape' && open) {
       event.stopPropagation()
@@ -37,9 +39,9 @@ export function HistoryTagFilter({ choices, selected, mode, onSelectionChange, o
     }
   }}>
     <button className="select-button" type="button" aria-expanded={open}
-      aria-controls="history-tag-options" aria-label={`Filter by tags, ${selected.length} selected`}
+      aria-controls="history-tag-options" aria-label={`Filter by tags: ${selectionText}`}
       onClick={() => setOpen(current => !current)}>
-      {selected.length ? `Tags (${selected.length})` : 'All tags'}
+      {selectionText}
     </button>
     {open && <div className="history-tag-popover" id="history-tag-options">
       <div className="history-tag-popover-heading">
