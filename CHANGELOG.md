@@ -1,5 +1,16 @@
 # Changelog
 
+## [3.0.0](https://github.com/RtCryo/finanzBuddy/compare/v2.1.0...v3.0.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **ui:** sign in through authBuddy ([#158](https://github.com/RtCryo/finanzBuddy/issues/158))
+
+### Features
+
+* **ui:** sign in through authBuddy ([#158](https://github.com/RtCryo/finanzBuddy/issues/158)) ([0080cc4](https://github.com/RtCryo/finanzBuddy/commit/0080cc49a59b79179dfd01524d8632cfc32f544f))
+
 ## [2.1.0](https://github.com/RtCryo/finanzBuddy/compare/v2.0.0...v2.1.0) (2026-12-30)
 
 
