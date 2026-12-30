@@ -65,7 +65,7 @@ The soft accent surface and the success surface have the same value but not the 
 | Stepping control | Both ends are always active | An end is disabled on the first and last page | A list has a beginning and an end, a calendar does not |
 | Unknown address | Surface "Page not found" | Goes to the dashboard | Existing routing, which the style change left alone |
 | Filter bar | Label above the field | No visible label above: the date fields carry "From" and "To" inside, the others name themselves by their placeholder or first option. All have an accessible name | Five filters stay in one row above the table |
-| Sign-in and registration | A mark with a 20 px glyph; icons are SVGs | A glyph of 24 px; the check marks of the story are the character `✓` | These pages move to authBuddy and are not reworked before |
+| Authentication layout | The layout of sign-in and registration | None: authBuddy has these pages. While there is no token, one centered surface with a title, a text, and a button says what happens (`SessionScreen`); a failed sign-out is an error notice that stays in view above the page | finanzBuddy never asks for a password |
 | Bottom padding of the page | Keeps the end free of the voice button | The same 88 px without a voice button | One layout in all products |
 
 ## Data tables

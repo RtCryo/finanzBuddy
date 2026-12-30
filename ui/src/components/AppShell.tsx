@@ -2,7 +2,8 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { SignOutButton } from '../auth/SignOutButton'
-import { getEmail } from '../auth/storage'
+import { SignOutNotice } from '../auth/SignOutNotice'
+import { useSession } from '../auth/useSession'
 import { IconButton } from './IconButton'
 import { CheckIcon, DashboardIcon, DocumentIcon, SidebarIcon, TagIcon, TransactionsIcon } from './Icons'
 
@@ -33,7 +34,7 @@ const destinations = [
 ]
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const email = getEmail()
+  const { email } = useSession()
   const [collapsed, setCollapsed] = useState(readCollapsed)
 
   function toggleSidebar() {
@@ -69,7 +70,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
       <div className="workspace">
-        <main className="main-content">{children}</main>
+        <main className="main-content">
+          <SignOutNotice />
+          {children}
+        </main>
       </div>
     </div>
   )

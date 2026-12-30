@@ -1,19 +1,17 @@
-import { useNavigate } from 'react-router-dom'
 import { IconButton } from '../components/IconButton'
 import { SignOutIcon } from '../components/Icons'
-import { clearSession } from './storage'
+import { signOut } from './session'
+import { useSession } from './useSession'
 
 export function SignOutButton() {
-  const navigate = useNavigate()
+  const { signOut: progress } = useSession()
   return (
     <IconButton
       label="Sign out"
       icon={<SignOutIcon />}
       className="quiet"
-      onClick={() => {
-        clearSession()
-        navigate('/login', { replace: true })
-      }}
+      disabled={progress === 'pending'}
+      onClick={() => void signOut()}
     />
   )
 }

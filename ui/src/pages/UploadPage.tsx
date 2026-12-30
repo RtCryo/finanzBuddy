@@ -11,6 +11,8 @@ import type { DocumentRecord } from '../types/document'
 const extensionTypes: Record<string, string> = { '.csv': 'CSV' }
 const supportedExtensions = Object.keys(extensionTypes)
 const maxFileSize = 10 * 1024 * 1024
+/** An upload starts with a token that lasts at least this long (capability document-upload-ui). */
+const uploadTokenValidityMs = 5 * 60 * 1000
 
 function typeForFile(file: File) {
   const extension = supportedExtensions.find((candidate) => file.name.toLowerCase().endsWith(candidate))
@@ -95,6 +97,7 @@ export function UploadPage() {
 
     try {
       const response = await api.post<DocumentRecord>('/documents', formData, {
+        minValidityMs: uploadTokenValidityMs,
         onUploadProgress: (event) => {
           if (event.total) setProgress(Math.round((event.loaded / event.total) * 100))
         },
