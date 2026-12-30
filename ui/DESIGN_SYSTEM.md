@@ -1,177 +1,169 @@
 # finanzBuddy UI design system
 
-This is the contributor-facing implementation reference for the [canonical UI design-system capability](../openspec/specs/ui-design-system/spec.md). The capability is normative; this document records the current implementation choices and is updated with approved shared-pattern changes.
+This is finanzBuddy's part of the design system. The shared part, which is [part 1 of calendarBuddy's reference](https://github.com/RtCryo/calendarBuddy/blob/main/ui/DESIGN_SYSTEM.md#part-1-shared-foundations), defines everything that all homeBuddy products have in common: size and motion tokens, typography, layout and breakpoints, focus, buttons, icons, fields, the shell, page headings, the authentication layout, notices, badges, surfaces, and the empty, loading, and error states. It applies here unless this document says otherwise and is not repeated.
 
-See the [documentation map](../docs/README.md#subsystem-map) for UI entry points, implementation areas, and related history.
+This document defines:
 
-## Principles and screen inventory
+- finanzBuddy's [palette](#palette) and [components](#components),
+- its [deviations](#deviations) from the shared part,
+- the patterns that finanzBuddy owns for all products: [data tables](#data-tables), [numbered pagination](#numbered-pagination), the [side panel](#side-panel), and the [file drop zone](#file-drop-zone),
+- patterns and [content conventions](#content-conventions) of finanzBuddy only.
 
-- Keep the existing light fintech direction: calm neutral canvases, white surfaces, navy information, and restrained teal actions.
-- Prefer shared semantic tokens and the patterns below over page-specific visual literals. Keep product behavior in its existing feature specification.
-- Use text and accessible names as well as color to communicate status, validation, and financial meaning.
-- Preserve useful information density in data views and provide deliberate contained scrolling when columns cannot reflow.
+The normative requirements are in the [`ui-design-system` capability](../openspec/specs/ui-design-system/spec.md); behavior is in the capability of each screen. The [documentation map](../docs/README.md#subsystem-map) lists code and history. Values are those of `src/index.css`.
 
-| Screen family | Existing composition and shared patterns | Important states / interactions |
+## Palette
+
+Tokens that the shared part marks as shared are copied unchanged. These are finanzBuddy's own values. Contrasts use the WCAG 2.2 formula; "soft" is `--color-primary-soft-surface`, "page" is `--color-page`.
+
+| Token | Value | Use and contrast |
 |---|---|---|
-| Authentication (`/login`, `/register`) | `AuthLayout`; split form/story card; brand, form stack, field labels, notices, submit action and footer links; [authentication UI contract](../openspec/specs/user-auth-ui/spec.md) | focus, native required/type validation, submission-disabled, API error, registration success; one-column form at narrow widths |
-| Workspace shell and dashboard | `AppShell`; desktop sidebar/mobile horizontal navigation, sticky topbar, breadcrumb, profile/sign-out, privacy footer; page heading and six metric cards; [shell contract](../openspec/specs/workspace-shell-ui/spec.md), [dashboard contract](../openspec/specs/dashboard/spec.md) | active/focused navigation, loading, recoverable error, empty data as explicit zero metrics |
-| Document upload | page heading, upload form surface, keyboard-accessible file picker, drop zone, type selector, progress, success/error notices, next-step/privacy cards; [upload contract](../openspec/specs/document-upload-ui/spec.md) | dragging/selected file, unsupported or oversized file, uploading progress, disabled submit, success/failure |
-| Document list | summary metrics, toolbar/search, contained document table, text status badge, pager, empty/loading/error states; [list contract](../openspec/specs/document-list-ui/spec.md) | row hover/focus/navigation, status polling, disabled previous/next, no-results search; processed rows add a plain-text "N saved, M duplicates skipped" line only when both numbers exist |
-| Document detail | back link, filename/status heading, icon-only download action, information surface, transaction table, transaction detail dialog; [transaction view contract](../openspec/specs/transaction-view-ui/spec.md) | loading/error; pending/processing; failure details; processed/empty; processed with every line skipped (all-imported explanation replaces the generic empty text); "Import result" row in file information when counts exist; download disabled/error; dialog read/edit/history/focus return |
-| Transaction history | page heading, full-width search/date/category/tag filters, with tag checkboxes and match mode in one popover; sortable contained table, semantic amount text, numbered pagination, transaction detail dialog; [transaction view contract](../openspec/specs/transaction-view-ui/spec.md) | loading/error/empty/no matches; filter and sort focus; active sort/page; disabled pagination; dialog read/edit/history/focus return |
-| Tag rules (`/rules`) | workspace page heading, rule list, flat condition editor, explicit existing-transaction choice using shared surfaces, fields, buttons, and notices; [current rule requirements](../openspec/specs/transaction-tag-rules/spec.md) | loading/empty/error, create/edit/delete, condition validation, yes/no choice, pending submission and retry |
+| `--color-primary` | `#167d68` | Primary action, accent text: 5.04:1 on white, 4.74:1 on page, 4.52:1 on soft; white text on it 5.04:1 |
+| `--color-primary-dark` | `#116653` | Hover of a primary action, icons of icon buttons, everything selected: 6.89:1 on white, 6.47:1 on page, 6.18:1 on soft |
+| `--color-focus` | `#167d68` | Focus outline: 5.04:1 on white, 4.74:1 on page |
+| `--color-primary-soft-surface` | `#eaf5f1` | Active navigation, hover, selected row, current page, selected version. Primary text on it is close to the limit of 4.5:1, so selected text uses `--color-primary-dark` |
+| `--color-primary-soft-border` | `#afcfc4` | Decorative border of a tag |
+| `--color-page` | `#f6f8fb` | Page background |
 
-The shared CSS selectors in `ui/src/index.css` define the current implementation families: `.app-shell`, `.sidebar`, `.workspace-nav`, `.topbar`, `.page-heading`, `.surface`, `.button`, `.field`, `.notice`, `.status-badge`, `.document-table-wrap`, `.transaction-table-wrap`, `.history-filters`, and `.transaction-details-dialog`. React shell/layout components are in `ui/src/components/`; page composition is in `ui/src/pages/`.
+Shared colors on these two surfaces:
 
-## Tokens
-
-The CSS custom properties in `ui/src/index.css` are the runtime token layer. Prefer semantic roles (for example `--color-text-muted`) rather than selecting a color by appearance.
-
-### Color and semantic roles
-
-Ratios below use the WCAG relative-luminance formula. Text pairs meet 4.5:1; meaningful status and control boundaries meet at least 3:1. Decorative borders may be lower contrast when they are not the sole means of identifying a control or grouping.
-
-| Token | Value | Use / verified foreground-background pair |
+| Color | On page | On soft |
 |---|---|---|
-| `--color-primary` | `#167D68` | Primary action, active navigation, positive amount text; on white 5.04:1 |
-| `--color-primary-strong` | `#116653` | Hover/pressed action, success text; on white 6.89:1 |
-| `--color-canvas` | `#F6F8FB` | Workspace page background |
-| `--color-surface` | `#FFFFFF` | Cards, dialogs, menus, fields |
-| `--color-text-strong` | `#172B4D` | Headings and high-emphasis values; on white 14.10:1 |
-| `--color-text` | `#344054` | Body and standard control text; on white 10.46:1 |
-| `--color-text-muted` | `#59677A` | Supporting text, metadata, placeholders; on white 5.76:1 |
-| `--color-border` | `#E8EDF3` | Decorative dividers and card edges |
-| `--color-control-border` | `#718096` | Resting essential field/control boundaries; on white 4.02:1 |
-| `--color-focus` | `#167D68` | Visible focus outline and focused control border; on white 5.04:1 |
-| `--color-border-subtle` | `#EEF1F5` | Repeated non-interactive dividers |
-| `--color-success-bg` / `--color-success` | `#EAF5F1` / `#116653` | Success and processed; text pair 6.18:1 |
-| `--color-success-border` | `#C5E5D9` | Success notice and selected-page outline |
-| `--color-warning-bg` / `--color-warning` | `#FFF4E5` / `#9A620F` | Warning and processing; text pair 4.68:1 |
-| `--color-danger-bg` / `--color-danger` | `#FDECEC` / `#A53030` | Error and failed; text pair 6.00:1 |
-| `--color-danger-border` / `--color-danger-surface` | `#F1CACA` / `#FEF6F6` | Error notice/detail surfaces |
-| `--color-primary-soft-border` / `--color-primary-soft-surface` | `#AFCFC4` / `#F7FBF9` | Hover/selected soft accent surface |
-| `--color-drop-zone-surface` / `--color-drop-zone-active-surface` | `#FAFCFD` / `#F3FAF7` | Upload drop zone at rest and while dragging/holding a selected file |
-| `--color-table-header-surface` | `#F8FAFC` | Shared document and transaction table header surface |
-| `--color-table-row-hover-surface` | `#FAFCFB` | Document row hover surface; row content remains high-contrast |
-| `--color-info-bg` / `--color-info` | `#EAF2FB` / `#2F6799` | Informational status; text pair 5.28:1 |
-| `--color-neutral-bg` / `--color-neutral` | `#F1F4F8` / `#59677A` | Pending/neutral state; text pair 5.22:1 |
-| `--color-positive-amount` | `#167D68` | Positive amount text; text stays explicit |
-| `--color-negative-amount` | `#B54747` | Negative amount text; on white 5.31:1 |
-| `--color-metric-purple-bg` / `--color-metric-purple` | `#F2EDFB` / `#7656A8` | Decorative unique-category metric icon; its adjacent label/value carries meaning |
-| `--color-metric-teal-bg` / `--color-metric-teal` | `#E8F5F4` / `#287C78` | Decorative unique-counterparty metric icon; its adjacent label/value carries meaning |
+| `--color-text-strong` | 13.29:1 | 12.68:1 |
+| `--color-text` | 9.83:1 | 9.38:1 |
+| `--color-text-muted` | 5.41:1 | 5.16:1 |
+| `--color-control-border` | 3.77:1 | 3.60:1 |
 
-Contrast audit adjustments from the observed stylesheet: muted `#718096` becomes `#59677A` for text (4.02:1 to 5.76:1 on white); informational foreground `#3674AD` becomes `#2F6799` (4.37:1 to 5.28:1 on its surface); pale input borders use `#718096` when they are the control's only visible boundary. The decorative `--color-border` remains intentionally pale. Positive/negative transaction meaning also appears as the formatted amount, not color alone.
+Tokens that only finanzBuddy has:
 
-### Typography, spacing, sizing and layout
-
-| Role | Standard |
-|---|---|
-| Typeface | `Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif` |
-| Page title | 26–30 px, weight 700, line-height 1.2; clamp to viewport |
-| Section title | 16–19 px, weight 600–650, line-height about 1.3 |
-| Body / control | 14–15 px, weight 400–500, line-height 1.45–1.6 |
-| Label | 13 px, weight 600; labels stay adjacent to their control |
-| Metadata / dense table | 11–12 px, normal line-height at least 1.4; do not use for essential long-form instructions |
-| Spacing scale | 4, 8, 12, 16, 20, 24, 32, 40, 48, 64 px; dense data rows may use documented compact values |
-| Content width | 1440 px maximum; workspace desktop sidebar 248 px (210 px through tablet); main gutters 24–48 px wide and 18 px narrow |
-| Common dimensions | 46 px primary action; 38–42 px compact action/filter; 50 px auth field; 56–68 px data row; 24 px card radius for auth, 8–14 px general control/surface radii |
-| Elevation | Subtle navy-tinted shadows only for raised surfaces/dialogs; use the existing low/medium/overlay treatment rather than decorative glow |
-
-### Icons, focus and motion
-
-- Use the existing inline SVG approach with consistent 16–24 px strokes and `currentColor`; hide decorative icons with `aria-hidden="true"` and give icon-only controls visible or programmatic names.
-- Keep a 3 px solid primary outline with a 2 px offset for keyboard focus. Composite search/date fields expose the same ring on their enclosing boundary when a child receives keyboard focus; native selectors keep their own ring. Focus must not be communicated solely by a subtle shadow or color shift.
-- Use short 130–180 ms transitions for hover/progress and reserve longer movement for deliberate selection animation. Under `prefers-reduced-motion: reduce`, disable non-essential transitions and animations while preserving state changes.
-
-## Shared component and state catalog
-
-| Pattern | Anatomy and variants | Required states and responsive behavior |
+| Token | Value | Use and contrast |
 |---|---|---|
-| Application shell | Brand; workspace navigation; breadcrumb; profile/avatar and sign-out; main content; one privacy reassurance footer | active, hover, focus; desktop sidebar becomes a horizontally scrollable navigation row on narrow screens; profile email may collapse while sign-out remains available |
-| Authentication layout | Split form/story card; brand; eyebrow/title/description; field stack; feedback; footer and privacy text | form errors/success and disabled submission; story panel is omitted on narrow screens; form remains full width and vertically scrollable |
-| Page/section headings | One page `h1`, optional support text and one trailing action; section `h2` and support text | title wraps without clipping; action moves below title on narrow screens |
-| Surface and metric card | White surface, standard border/radius/elevation; label, value and optional decorative icon | cards collapse to one column on narrow screens; loading/error is separate from a valid zero metric |
-| Buttons and icon-only actions | Primary, secondary, tertiary/link, and icon-only action; 44 px minimum target where practical | hover, visible focus, disabled/wait; icon-only actions have accessible names; disabled actions are not conveyed by opacity alone where the reason matters |
-| Fields and selectors | Persistent label, control, optional hint/error; text/date/select variants | default, hover, focus, disabled, invalid; clear visible boundary, focus ring and associated text error; responsive width is 100% of its form column |
-| Notices and status badges | Success/error notice with text; pending/processing/processed/failed badge with label and optional shape cue | loading/status uses live/status semantics as appropriate; color supplements readable status text |
-| Tables and categories | Document/transaction headers and rows; sortable headers; category/type indicators; signed amount text | preserve semantic table roles; table wrapper owns horizontal scrolling; row focus is visible; transaction sign remains represented in text |
-| Empty/loading/failure | Explicit loading status; empty explanation and relevant next action; recoverable error; processing and failure detail panels | never display unavailable data as a successful blank/zero; concise status copy; content remains readable at narrow widths |
-| Pagination | Result range, numbered pages, first/last page, ellipses, previous/next controls | current page is visually and semantically selected; unavailable arrows stay visible and disabled; controls wrap/scroll within their own region |
-| Transaction detail panel | Right-side dialog; heading/close; summary; version selector/comparison; detail fields; related expenses; optional editor/footer actions | read-only, edit, loading, error; focus returns to opener; scroll stays inside panel; full viewport width on narrow screens; footer actions remain reachable |
-| Personal tag chips and picker | Wrapping semantic chips; selected count; labeled search field; contained suggestion list; separate create choice during editing; named remove buttons | selected, empty, searching, no matches, create, disabled, and focus states; choices stay within the panel/filter card; long names wrap; keyboard supports search, selection, and removal |
-| Related expenses in details | Named section after transaction fields; compact date and amount/currency button rows; secondary Load more / retry action | Independent initial/append status and inline error; preserve rows on append failure; explicit empty/missing-counterparty text; keyboard row navigation; latest source regardless of selected snapshot |
-| Tag rule editor and historical choice | Labeled tag/mode selectors with a chevron inset 12 px from the right edge; repeatable field/operator/value rows; Category uses the shared category selector and optional new-name input; add/remove actions use secondary buttons; separate fieldset with two radio choices before submission | Show the mode selector when there are multiple conditions; flat rows use three controls wide, two on tablet, and one on narrow screens; the remove action sits below its row and does not compress the value control; form actions align to the right with secondary Cancel or Back before the primary action; the review and final submission buttons name their specific steps; radio choice defaults to leaving history unchanged; native keyboard controls and shared focus tokens; errors remain visible for retry |
+| `--color-table-header-surface` | `#f8fafc` | Header of a [data table](#data-tables): muted text on it 5.51:1 |
+| `--color-drop-zone-surface` | `#fafcfd` | [Drop zone](#file-drop-zone) at rest: muted text on it 5.60:1 |
+| `--color-positive-amount` | `#167d68` | Amount above zero: 5.04:1 on white, 4.52:1 on soft |
+| `--color-negative-amount` | `#b54747` | Amount below zero: 5.31:1 on white, 4.76:1 on soft |
+| `--color-metric-purple-bg`, `--color-metric-purple` | `#f2edfb`, `#7656a8` | Decorative metric icon, 4.99:1 |
+| `--color-metric-teal-bg`, `--color-metric-teal` | `#e8f5f4`, `#287c78` | Decorative metric icon, 4.43:1; not for text |
 
-Product-specific behavior such as polling intervals, upload constraints, transaction sorting/filtering/editing, routing, and pagination semantics remains defined by each capability spec rather than this visual catalog.
+The soft accent surface and the success surface have the same value but not the same meaning. What is selected or active uses the accent tokens; success tokens mark only what succeeded: the badge "Processed", a success notice, and the metric "Processed documents".
 
-### Related-expense section conformance
+## Components
 
-The originating list transaction anchors the panel session until close. Saving a related
-transaction updates the active details within that session, preserving the scroll container,
-loaded related pages and original opener while the parent refreshes its list.
-
-The section reuses detail headings, 44 px definition rows, secondary buttons, error notices,
-and the panel's existing scroll region. It uses 24 px section spacing and 8 px action spacing.
-Wide and tablet panels retain their existing width; narrow panels retain the responsive detail
-grid (82 px minimum date column, wrapping amount values). Rows open the latest target in the same panel, with the heading focused without scrolling and the panel scroll position preserved. Target versions and the initial related page are prepared before replacing content, avoiding intermediate loading layouts; opening status is visually hidden so it does not move rows. Opening errors remain inline and rows can be selected again to retry; unsaved editing disables navigation with explanatory text. The original list opener is retained for close/focus return.
-Source-level review confirms contained vertical scrolling, wrapping headings/values, and no
-new fixed-width content at wide, tablet, or narrow breakpoints. DOM tests cover keyboard
-activation, close/focus return, loading/retry, and both list entry points. Muted text on white
-uses the existing 5.76:1 pair; values/headings use the 14.10:1 strong pair, notices and controls
-reuse their audited semantic tokens. No new motion or palette exception is introduced.
-
-## Responsive rules
-
-The tag-rule page follows the shared workspace width and gutters. Source review of its grid
-confirms three condition controls on wide screens, two columns through tablet widths, and one
-column at 680 px and below; rule actions wrap and long values break within their card. Native
-selects, text inputs, radio buttons, and buttons are keyboard operable, with the shared focus
-outline and a focused default history choice. The editor uses the existing strong/muted text on
-white (14.10:1 and 5.76:1), the 4.02:1 control border, and named notice colors. The global
-reduced-motion rule covers the page; no new animation or palette exception was needed. UI DOM
-tests cover focus, validation, loading/error states, and all history choices.
-
-| Viewport | Rules |
+| Component | Role |
 |---|---|
-| Wide (>1280 px) | 248 px sidebar; capped centered content; filters use available card width; multi-column metrics and upload layout |
-| Tablet (681–1280 px) | At 900 px and below, sidebar narrows and cards/upload/auth composition reflows; at 1280 px and below, transaction filters wrap to usable columns |
-| Narrow (≤680 px) | Workspace navigation becomes a horizontal strip; content gutters shrink; headings/actions stack; summary/upload/detail grids become one column; auth story is hidden; wide tables scroll inside their wrappers; detail dialog fills the viewport |
+| `AppShell` | The shared shell with four destinations: Dashboard, Documents, Transaction history, Tag rules. Collapsed state in `finanzbuddy.sidebar-collapsed` |
+| `IconButton`, `IconLink` | The shared icon button, and the same as a link ("Back to documents") |
+| `Stepper` | The shared stepping control, with `previousDisabled` and `nextDisabled` for the first and last page |
+| `ErrorNotice` | The shared error notice with "Retry", in place of data that could not be loaded |
+| `MetricCard` | [Metric card](#metric-cards) |
+| `Icons` | The shared icons and finanzBuddy's own in the same stroke style |
+| `useListView` (`src/pages/`) | The loading behavior of [paged tables](#paged-tables) |
 
-No page-level horizontal scrolling is intentional. Give wide tables, nav strips, pagers, version tabs, and tag suggestions their own contained scroll regions, and retain access to essential controls without hover. The history tag control joins the first filter row where space permits; its popover groups checkbox choices and the AND/OR mode, and stays within the card width on narrow screens. The editor tag picker reuses the primary-soft surface and border tokens; chip text uses the standard strong text color, and remove controls retain the shared visible focus outline.
+## Deviations
 
-## Conformance review record — 2026-10-21
+| Place | Shared rule | finanzBuddy | Reason |
+|---|---|---|---|
+| Stepping control | Both ends are always active | An end is disabled on the first and last page | A list has a beginning and an end, a calendar does not |
+| Unknown address | Surface "Page not found" | Goes to the dashboard | Existing routing, which the style change left alone |
+| Filter bar | Label above the field | No visible label above: the date fields carry "From" and "To" inside, the others name themselves by their placeholder or first option. All have an accessible name | Five filters stay in one row above the table |
+| Sign-in and registration | A mark with a 20 px glyph; icons are SVGs | A glyph of 24 px; the check marks of the story are the character `✓` | These pages move to authBuddy and are not reworked before |
+| Bottom padding of the page | Keeps the end free of the voice button | The same 88 px without a voice button | One layout in all products |
 
-Reviewed the CSS breakpoints, page/component structure, focus states, and contained scrolling rules against wide (>1280 px), tablet (681–1280 px), and narrow (≤680 px) layouts. The repository does not configure a browser screenshot/viewport runner, so viewport results below are source-level responsive review backed by UI DOM interaction tests rather than screenshot diffs.
+## Data tables
 
-| Check | Result |
+For lists with several values per entry: documents and transactions.
+
+**Structure.** The table stands on a surface without inner padding. A toolbar above it holds the section title, below it the number of entries (`.list-count`), then search and filters. The table has `role="table"` with an accessible name, `row`, `columnheader`, and `cell`. Its wrapper (`.document-table-wrap`, `.transaction-table-wrap`) scrolls sideways.
+
+| Part | Definition |
 |---|---|
-| Wide | 248 px shell sidebar and capped 1440 px content remain; multi-column summary/upload layouts remain; history filters span the card; document and transaction tables scroll inside their wrappers. |
-| Tablet | Sidebar reduces to 210 px at 900 px; upload/auth and transaction filters reflow; table scrolling stays contained. |
-| Narrow | At 680 px, shell navigation becomes its own horizontal strip, content/actions and summary grids stack, auth story is hidden, tables/pagination retain contained scrolling, and the transaction detail dialog fills the viewport with a stacked summary and reachable footer actions. |
-| Keyboard and state | Shared shell destinations/sign-out are keyboard reachable; transaction rows open by keyboard and dialog close restores focus; loading/error/status text and disabled pagination states remain covered by the UI tests. |
-| Focus and contrast | Shared focus outline is solid 3 px primary; search/date filter wrappers and category selectors visibly retain it during keyboard focus; field boundaries use the contrast-checked control-border token; documented semantic text pairs meet 4.5:1 and essential control boundaries meet 3:1. |
-| Reduced motion | Global `prefers-reduced-motion: reduce` rules minimize transitions/animations without suppressing state content. |
-| Exceptions | No new approved screen-specific exceptions were required. Decorative metric accent colors remain labeled by adjacent text and are tokenized. |
+| Header | At least 44 px high, `--color-table-header-surface`, 11 px, 600, capitals with 0.04 em spacing, muted |
+| Row | At least 56 px high, or 68 px with a second line and a symbol in the first cell; line below in `--color-border-subtle`, none below the last |
+| Cell | 12 px in `--color-text`, 16 px between columns, 24 to 26 px at the sides |
+| Columns | Fixed widths for dates, amounts, and codes; flexible ones with a minimum for names and descriptions |
+| Hover, selected | Soft accent surface; a row stays selected while its details are open |
 
-Verification on this review: `npm run test` (63 tests), `npm run build`, and `npm run lint` completed. Lint reports the existing `no-control-regex` warning in `ui/src/auth/returnPath.ts`; that file is outside this change.
+**Opening a row.** The whole row is the target. The first cell holds a link or a button with the class `.row-action`, which covers the row and has a complete name ("Open statement.csv, Processed", "View transaction details: Monthly rent"). Its focus outline lies inside the row (offset -3 px). There is no separate column for the action.
 
-## Accessibility and content standards
+**Sorting.** A sortable header is a button of at least 44 px height with its label and a 14 px icon: both directions when inactive, otherwise the arrow of the active one. The header cell has `aria-sort`.
 
-- Target WCAG 2.2 AA: 4.5:1 normal text, 3:1 large text and essential non-text controls/state boundaries. Verify actual token pairs when introducing a new foreground/background combination.
-- Support keyboard operation, logical focus order, persistent labels, semantic headings/regions/table roles, accessible icon-only names, and a clearly visible focus indicator.
-- Pair semantic colors with status text or accessible names. Amounts keep their signs and formatted value in text.
-- Respect reduced motion. Avoid using motion as the only indication of state.
-- Use concise English UI copy and sentence case; preserve established financial date, amount, and currency formatting from `ui/src/format.ts`.
+**Text and values.** Categories and types are neutral chips on one line that end with an ellipsis. Amounts follow the [content conventions](#content-conventions); an empty value is "—".
 
-## Exceptions and change checklist
+**Narrow.** Columns keep their width and the wrapper scrolls; the page never does. Toolbar and [page controls](#numbered-pagination) are outside the wrapper and stay in view. Filters flow into as many columns of at least 210 px as fit, at 680 px or less into one.
 
-A screen-specific treatment is allowed only when the shared catalog cannot express the need. Record the component/screen, rationale, affected token or pattern, accessibility/contrast result, responsive behavior, and whether the exception is temporary in this document. Prefer converting repeated exceptions into a shared token or documented variant.
+### Paged tables
 
-For new or materially changed UI:
+- Rows of one table have the same height, so the controls below keep their place from page to page. In the transaction history, counterparty and description are cut after two lines; the details show them in full. A last page with fewer rows is shorter.
+- Only the first load shows a loading text alone. Paging, sorting, and filtering keep the previous rows, dimmed to 60 % (`.rows-loading`), with `aria-busy` on the table and a status text in place of the number of entries, so nothing moves. Header and controls stay usable.
+- A dimmed row cannot be opened (`aria-disabled`), because it is about to be replaced.
+- When a load fails, `ErrorNotice` takes the place of the rows, because old rows under a new page number would mislead. The page controls stay.
+- An answer that arrives after a newer request is ignored. Background updates of the shown page are silent.
 
-1. Read the [canonical capability](../openspec/specs/ui-design-system/spec.md) and the applicable feature UI spec.
-2. Reuse named tokens and documented component anatomy; document an approved exception or new reusable pattern here.
-3. Check normal/large text and essential control/state contrast, text alternatives for semantic color, keyboard order/focus, disabled and validation states, and reduced motion.
-4. Review wide, tablet, and narrow layouts; verify contained table/panel scrolling does not create page overflow.
-5. Run the relevant UI tests, production build, and lint; record any intentional exception and its rationale above.
-6. Keep this catalog and the canonical capability aligned when an approved shared foundation or pattern changes.
+## Numbered pagination
+
+Below a table, separated by a line, at the right end of the row; at its left "Showing 21–40 of 437 transactions". At 900 px or less this text stands above the control.
+
+The control is a `Stepper`, one outline of 44 px height, in a `nav` with a name. Between "Previous page" and "Next page" stand:
+
+- **Numbers** (`.page-numbers`), where users jump to pages: parts of 44 by 44 px, 13 px, tabular figures, separated by a line in `--color-border`. Each is a button named "Page 3". The current one has the soft accent surface, `--color-primary-dark`, weight 700, and `aria-current="page"`. The first and last page are always there; left-out pages are an ellipsis, hidden from assistive technology.
+- **A text** (`.stepper-text`), "Page 2 of 7", where stepping is enough, as in the document list.
+
+An end without a page is disabled and stays visible. When the numbers need more room than there is, they scroll inside the control without a scrollbar, with the current page in view; both ends stay visible. Focus outlines lie inside the parts.
+
+## Side panel
+
+For the details of a row while the list keeps its place: `TransactionDetailsDialog`, a native modal `dialog` at the right edge.
+
+| Part | Definition |
+|---|---|
+| Panel | Full height, 576 px wide and never wider than the window, white, border at the left, `--shadow-overlay`; backdrop `rgb(30 42 74 / 24%)`, so the selected row stays recognizable |
+| Header | At least 68 px high with a line below: title (`h2`, 20 px, 700), then quiet icon buttons, Close last |
+| Content | Scrolls on its own; 24 by 32 px padding. Sections have an `h3` of 17 px, 700 |
+| Values | A `dl` with rows of at least 44 px: name muted 12 px at the left, value strong 14 px at the right, a line in between |
+| Footer | Only while editing: a line above, 16 by 32 px padding, Cancel and then the primary action at the right; always in view |
+
+- **Focus** moves into the panel and returns to the row that opened it. Escape and Close end it.
+- **Narrow:** the panel fills the window; padding at the sides is 20 px, and the summary puts the amount below the name.
+- **Versions** of an entry are tabs of 44 px on `--color-neutral-bg`; the selected one has the soft accent surface, a primary border, and `--color-primary-dark`. They scroll sideways inside their row and are disabled while editing.
+- **Related entries** are rows of at least 44 px in the panel. Opening one replaces the content of the same panel without a loading layout in between; while editing they are disabled and a text says why.
+
+## File drop zone
+
+For choosing one file: `UploadPage`.
+
+- **At rest:** at least 220 px high, dashed 1.5 px border in `--color-control-border`, radius 12 px, `--color-drop-zone-surface`, 24 px padding. Centered in it: a symbol of 24 px in a soft circle of 56 px, the instruction (14 px, bold), a hint (12 px, muted), and the secondary button "Browse files". The supported formats stand below the zone.
+- **While dragging and with a file:** border in `--color-focus` and the soft accent surface. With a file, its name and size replace the instruction, and the button is "Choose a different file".
+- **Keyboard:** the button opens the file selection. The native input is hidden and not a stop of its own.
+- **Errors** are a notice in the form; the chosen file stays.
+- **Progress** is a bar with a text and a percentage; the submit button is disabled and says what it is doing.
+
+## finanzBuddy patterns
+
+### Metric cards
+
+A surface with a muted label, the number in strong text, and a decorative icon on a tint. An unknown value is "—", never zero. When the dashboard cannot be loaded, an error with "Retry" takes the place of the cards.
+
+### Tags
+
+- **Chip:** at least 30 px high, soft accent surface and border, strong 12 px text that wraps. With its quiet icon button "Remove tag Travel" it is at least 46 px high.
+- **Choosing tags** (`TagSelection`): a search field over a list of suggestions of 44 px each, with "Create" as the last one when the name is new. The list lies above the content and scrolls. Changes are announced.
+- **Filtering by tags** (`HistoryTagFilter`): a button that looks like a select (`.select-button`) opens a menu with checkboxes and the match rule. Escape and a click outside close it. At 680 px or less the menu stands in the flow of the page.
+
+### Tag rules
+
+The editor puts field, match, and value of a condition side by side, at 680 px or less below each other, with the quiet icon button "Remove condition 2" beside them. What happens to existing transactions is a separate step with two radio buttons, first "Leave existing tags unchanged"; its last button names the action.
+
+## Content conventions
+
+- Dates, amounts, and currencies are formatted only by `src/format.ts`.
+- An amount always shows its sign when negative; color only supports it (`.amount-positive`, `.amount-negative`, `.amount-neutral`). The currency stands beside the amount or in its own column.
+- A missing value is "—", a missing category "Uncategorized". Data that could not be loaded is never shown as zero or empty.
+- An import names both numbers: "28 saved, 300 duplicates skipped".
+- In the workspace, only the upload page says that documents stay private.
+
+## Changing the UI
+
+Follow the [shared checklist](https://github.com/RtCryo/calendarBuddy/blob/main/ui/DESIGN_SYSTEM.md#checklist-for-a-change). In addition:
+
+1. A new shared pattern belongs in the shared reference first. A pattern that finanzBuddy owns changes here together with the code and is announced to the other products.
+2. Record a deviation above with its reason, a new color pair with its contrast.
+3. Run lint, tests, and build.
