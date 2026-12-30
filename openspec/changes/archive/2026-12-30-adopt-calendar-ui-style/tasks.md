@@ -31,4 +31,4 @@
 
 - [x] 5.1 Run `npm run lint`, `npm test`, and `npm run build` in `ui/` and `openspec validate adopt-calendar-ui-style --strict`. Verify that all pass.
 - [x] 5.2 Check every page in the browser at 1440, 1024, 768, and 360 px with a mouse and by keyboard, with the sidebar expanded and collapsed, long names, empty lists, and a slow connection. Verify that no page scrolls sideways, focus is always visible, and an accessibility check reports no violation.
-- [ ] 5.3 Archive the change, then open the pull request.
+- [x] 5.3 Archive the change, then open the pull request.
