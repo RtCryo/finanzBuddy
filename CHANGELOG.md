@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.1](https://github.com/RtCryo/finanzBuddy/compare/v3.0.0...v3.0.1) (2026-12-30)
+
+
+### Bug fixes
+
+* **ui:** find the API again after its container got another address ([#160](https://github.com/RtCryo/finanzBuddy/issues/160)) ([c6981cd](https://github.com/RtCryo/finanzBuddy/commit/c6981cd3f3c9eb8942dbccdd66c107fb1da4321e))
+
 ## [3.0.0](https://github.com/RtCryo/finanzBuddy/compare/v2.1.0...v3.0.0) (2026-12-30)
 
 
