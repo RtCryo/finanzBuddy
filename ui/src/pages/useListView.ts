@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { getErrorMessage } from '../api/errors'
 
 /**
@@ -20,7 +20,7 @@ export function useListView<Result>(
   const requestId = useRef(0)
   const error = failure?.view === view ? failure.message : ''
 
-  const refresh = useCallback(async () => {
+  const request = useCallback(async () => {
     const current = ++requestId.current
     try {
       const result = await load(() => current === requestId.current)
@@ -36,9 +36,15 @@ export function useListView<Result>(
   }, [failureMessage, load, view])
 
   useEffect(() => {
-    const initialLoad = window.setTimeout(() => void refresh(), 0)
+    const initialLoad = window.setTimeout(() => void request(), 0)
     return () => window.clearTimeout(initialLoad)
-  }, [refresh])
+  }, [request])
+
+  // A caller may hold on to `refresh` while the view changes, for example until an edit is saved.
+  // It must then refresh the view of now; loading the earlier one would discard the awaited answer.
+  const latestRequest = useRef(request)
+  useLayoutEffect(() => { latestRequest.current = request }, [request])
+  const refresh = useCallback(() => latestRequest.current(), [])
 
   const retry = useCallback(() => {
     setFailure(null)
