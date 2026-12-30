@@ -4,6 +4,9 @@ import { createRule, deleteRule, getRules, updateRule } from '../api/rules'
 import type { RuleCondition, RuleDraft, TagRule } from '../api/rules'
 import { getErrorMessage } from '../api/errors'
 import { AppShell } from '../components/AppShell'
+import { ErrorNotice } from '../components/ErrorNotice'
+import { IconButton } from '../components/IconButton'
+import { EditIcon, PlusIcon, TrashIcon } from '../components/Icons'
 import { PageHeading } from '../components/PageHeading'
 import type { TransactionTag } from '../types/transaction'
 
@@ -166,26 +169,27 @@ export function RulesPage() {
 
   return (
     <AppShell>
-      <PageHeading title="Tag rules" description="Automatically add your personal tags when transactions match."
+      <PageHeading title="Tag rules"
         action={<button type="button" className="button button-primary" onClick={beginCreate}
-          disabled={loading || loadFailed}>New rule</button>} />
+          disabled={loading || loadFailed}><PlusIcon /> New rule</button>} />
 
-      {error && <div className="notice notice-error" role="alert">{error}
-        {loadFailed && <button type="button" className="button button-secondary"
-          onClick={() => void retryLoad()}>Retry</button>}
-      </div>}
+      {error && (loadFailed
+        ? <ErrorNotice message={error} onRetry={() => void retryLoad()} />
+        : <div className="notice notice-error" role="alert">{error}</div>)}
       {notice && <div className="notice notice-success" role="status">{notice}</div>}
       {loading ? <div className="surface list-state" role="status">Loading your tag rules…</div> : loadFailed ? null : (
         <section className="surface rules-card" aria-labelledby="rules-heading">
           <h2 id="rules-heading">Your rules</h2>
-          {rules.length === 0 ? <p className="rules-empty">No rules yet. Add one to tag future imports automatically.</p>
+          {rules.length === 0 ? <p>No rules yet. Add one to tag future imports automatically.</p>
             : <ul className="rules-list">{rules.map((rule) => (
               <li key={rule.id} className="rule-item">
                 <div><strong>{tagName(rule.tagId)}</strong><p>{rule.conditions.map((condition) =>
                   `${condition.field === 'COUNTERPARTY' ? 'Counterparty' : condition.field === 'CATEGORY' ? 'Category' : 'Description'} ${condition.operator === 'EXACT' ? 'is' : 'contains'} “${condition.value}”`).join(` ${rule.mode} `)}</p></div>
                 <div className="rule-actions">
-                  <button type="button" className="button button-secondary" onClick={() => beginEdit(rule)}>Edit</button>
-                  <button type="button" className="button button-secondary" onClick={() => reviewDelete(rule.id)}>Delete</button>
+                  <IconButton label={`Edit rule for ${tagName(rule.tagId)}`} icon={<EditIcon />} className="quiet"
+                    onClick={() => beginEdit(rule)} />
+                  <IconButton label={`Delete rule for ${tagName(rule.tagId)}`} icon={<TrashIcon />} className="quiet danger-text"
+                    onClick={() => reviewDelete(rule.id)} />
                 </div>
               </li>
             ))}</ul>}
@@ -208,6 +212,7 @@ export function RulesPage() {
             <option value="AND">Match all (AND)</option><option value="OR">Match any (OR)</option>
           </select></label>}
           {draft.conditions.map((condition, index) => <div className="rule-condition" key={condition.key}>
+            <div className="rule-condition-fields">
             <label className="field"><span>Field {index + 1}</span><select value={condition.field}
               onChange={(event) => {
                 const field = event.target.value as RuleCondition['field']
@@ -231,7 +236,7 @@ export function RulesPage() {
                 {!condition.createCategory && condition.value && !categories.some((category) => category === condition.value)
                   && <option value={condition.value}>{condition.value}</option>}
                 {categories.map((category) => <option key={category} value={category}>{category}</option>)}
-                <option value={createCategoryOption}>+ Create category…</option>
+                <option value={createCategoryOption}>Create category…</option>
               </select></label>
               {condition.createCategory && <label className="field rule-category-name"><span>New category name {index + 1}</span>
                 <input value={condition.value} maxLength={255}
@@ -239,9 +244,10 @@ export function RulesPage() {
               </label>}
             </> : <label className="field"><span>Text</span><input value={condition.value} maxLength={255}
               onChange={(event) => updateCondition(index, { ...condition, value: event.target.value })} /></label>}
-            {draft.conditions.length > 1 && <button type="button" className="button button-secondary rule-remove-button"
-              onClick={() => setDraft({ ...draft, conditions: draft.conditions.filter((_, row) => row !== index) })}
-              aria-label={`Remove condition ${index + 1}`}>Remove condition</button>}
+            </div>
+            {draft.conditions.length > 1 && <IconButton label={`Remove condition ${index + 1}`} icon={<TrashIcon />}
+              className="quiet danger-text"
+              onClick={() => setDraft({ ...draft, conditions: draft.conditions.filter((_, row) => row !== index) })} />}
           </div>)}
           <button type="button" className="button button-secondary" onClick={() => setDraft({ ...draft,
             conditions: [...draft.conditions, withKey({ field: 'COUNTERPARTY', operator: 'CONTAINS', value: '' })] })}>
@@ -260,15 +266,15 @@ export function RulesPage() {
         <p>{pending.action === 'create' ? 'Apply this rule to existing transactions?' : pending.action === 'update'
           ? 'Update this rule’s effects on existing transactions?' : 'Remove this rule’s effects from existing transactions?'}</p>
         <fieldset className="rule-choice"><legend>Choose what happens to existing transactions</legend>
-          <label><input ref={choiceRef} type="radio" name="existing-choice" checked={!applyExisting}
+          <label className="check-label"><input ref={choiceRef} type="radio" name="existing-choice" checked={!applyExisting}
             onChange={() => setApplyExisting(false)} /> Leave existing tags unchanged</label>
-          <label><input type="radio" name="existing-choice" checked={applyExisting}
+          <label className="check-label"><input type="radio" name="existing-choice" checked={applyExisting}
             onChange={() => setApplyExisting(true)} /> {pending.action === 'delete' ? 'Remove this rule’s tags' : 'Update existing tags'}</label>
         </fieldset>
         <div className="rule-actions rule-form-actions">
           <button type="button" className="button button-secondary" disabled={saving}
             onClick={() => setPending(null)}>{pending.action === 'delete' ? 'Cancel' : 'Back'}</button>
-          <button type="button" className="button button-primary" disabled={saving}
+          <button type="button" className={`button ${pending.action === 'delete' ? 'button-danger' : 'button-primary'}`} disabled={saving}
             onClick={() => void confirm()}>{saving ? (pending.action === 'delete' ? 'Deleting…' : 'Saving…')
               : pending.action === 'create' ? 'Create rule' : pending.action === 'update' ? 'Save changes' : 'Delete rule'}</button>
         </div>

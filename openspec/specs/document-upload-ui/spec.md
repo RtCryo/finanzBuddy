@@ -41,8 +41,19 @@ The upload page SHALL follow the approved English-language application shell and
 - **WHEN** the server returns an error
 - **THEN** the UI displays the error message
 
+### Requirement: The upload page says that documents stay private
+The upload page SHALL say once that uploaded files are only available to the user's own account. No other workspace page SHALL repeat it.
+
+#### Scenario: Before uploading
+- **WHEN** a user opens the upload page
+- **THEN** the statement is visible without selecting a file
+
+#### Scenario: Other pages
+- **WHEN** a user opens the dashboard or the transaction history
+- **THEN** the statement is not shown
+
 ## Related implementation and history
 
 - Documentation: [UI map](../../../docs/README.md#subsystem-map), [UI README](../../../ui/README.md)
 - Implementation: [`UploadPage.tsx`](../../../ui/src/pages/UploadPage.tsx), [`ui/src/api/documents.ts`](../../../ui/src/api/documents.ts)
-- History: [initial UI](../../changes/archive/2026-09-28-ui/)
+- History: [initial UI](../../changes/archive/2026-09-28-ui/), [shared homeBuddy style](../../changes/archive/2026-12-30-adopt-calendar-ui-style/)

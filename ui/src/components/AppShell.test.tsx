@@ -1,24 +1,72 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getToken, setSession } from '../auth/storage'
 import { AppShell } from './AppShell'
 
+const destinations = [
+  ['Dashboard', '/dashboard'],
+  ['Documents', '/documents'],
+  ['Transaction history', '/transactions'],
+  ['Tag rules', '/rules'],
+]
+
+function openAt(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/login" element={<div>login-screen</div>} />
+        <Route path="*" element={<AppShell><div>page</div></AppShell>} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+const navigation = () => screen.getByRole('navigation', { name: 'Main navigation' })
+const shell = () => document.querySelector('.app-shell')
+
 describe('AppShell', () => {
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+    localStorage.clear()
+  })
+
+  it('shows the brand, four destinations, email, and sign-out without a top bar, breadcrumb, or footer', () => {
+    setSession('token', 'alex@example.com')
+    openAt('/dashboard')
+
+    expect(screen.getByRole('link', { name: 'finanzBuddy home' })).toHaveAttribute('href', '/dashboard')
+    const links = within(navigation()).getAllByRole('link')
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual(destinations)
+    for (const link of links) expect(link).toHaveAttribute('title', link.textContent)
+    expect(screen.getByText('alex@example.com')).toHaveAttribute('title', 'alex@example.com')
+    expect(screen.getByRole('button', { name: 'Sign out' })).toHaveAttribute('title', 'Sign out')
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Breadcrumb')).not.toBeInTheDocument()
+    expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument()
+    expect(screen.queryByText(/financial data is secure/)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['/dashboard', 'Dashboard'],
+    ['/documents', 'Documents'],
+    ['/documents/upload', 'Documents'],
+    ['/documents/1', 'Documents'],
+    ['/transactions', 'Transaction history'],
+    ['/rules', 'Tag rules'],
+  ])('marks the destination of %s', (path, label) => {
+    openAt(path)
+
+    const marked = within(navigation()).getAllByRole('link').filter((link) => link.hasAttribute('aria-current'))
+    expect(marked.map((link) => link.textContent)).toEqual([label])
+    expect(marked[0]).toHaveAttribute('aria-current', 'page')
+  })
 
   it('signs the user out', async () => {
     setSession('token', 'alex@example.com')
-
-    render(
-      <MemoryRouter initialEntries={['/documents']}>
-        <Routes>
-          <Route path="/documents" element={<AppShell><div>docs</div></AppShell>} />
-          <Route path="/login" element={<div>login-screen</div>} />
-        </Routes>
-      </MemoryRouter>,
-    )
+    openAt('/documents')
 
     await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
 
@@ -26,57 +74,60 @@ describe('AppShell', () => {
     expect(screen.getByText('login-screen')).toBeInTheDocument()
   })
 
-  it('links to transaction history and labels the workspace page', () => {
-    render(
-      <MemoryRouter initialEntries={['/transactions']}>
-        <Routes>
-          <Route path="/transactions" element={<AppShell><div>history</div></AppShell>} />
-        </Routes>
-      </MemoryRouter>,
-    )
-
-    expect(screen.getByRole('link', { name: 'Transaction history' }))
-      .toHaveAttribute('href', '/transactions')
-    expect(screen.getByRole('link', { name: 'Transaction history' }))
-      .toHaveAttribute('aria-current', 'page')
-    expect(screen.getByLabelText('Breadcrumb')).toHaveTextContent('Transaction history')
-  })
-
-  it('keeps shell navigation and profile actions reachable by keyboard', async () => {
+  it('keeps navigation, sign-out, and the collapse control reachable by keyboard', async () => {
     const user = userEvent.setup()
-    render(
-      <MemoryRouter initialEntries={['/dashboard']}>
-        <AppShell><div>dashboard</div></AppShell>
-      </MemoryRouter>,
-    )
+    openAt('/dashboard')
 
     await user.tab()
     expect(screen.getByRole('link', { name: 'finanzBuddy home' })).toHaveFocus()
-    await user.tab()
-    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveFocus()
-    await user.tab()
-    expect(screen.getByRole('link', { name: 'Documents' })).toHaveFocus()
-    await user.tab()
-    expect(screen.getByRole('link', { name: 'Transaction history' })).toHaveFocus()
-    await user.tab()
-    expect(screen.getByRole('link', { name: 'Tag rules' })).toHaveFocus()
+    for (const [name] of destinations) {
+      await user.tab()
+      expect(screen.getByRole('link', { name })).toHaveFocus()
+    }
     await user.tab()
     expect(screen.getByRole('button', { name: 'Sign out' })).toHaveFocus()
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Collapse sidebar' })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('button', { name: 'Expand sidebar' })).toHaveFocus()
   })
 
-  it('shows shared workspace destinations and privacy reassurance once', () => {
-    render(
-      <MemoryRouter initialEntries={['/documents']}>
-        <AppShell><div>docs</div></AppShell>
-      </MemoryRouter>,
-    )
+  it('collapses the sidebar, keeps every accessible name, and remembers the choice', async () => {
+    setSession('token', 'alex@example.com')
+    openAt('/dashboard')
+    expect(shell()).not.toHaveClass('collapsed')
 
-    const navigation = screen.getByRole('navigation', { name: 'Workspace' })
-    expect(within(navigation).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/dashboard')
-    expect(within(navigation).getByRole('link', { name: 'Documents' })).toHaveAttribute('href', '/documents')
-    expect(within(navigation).getByRole('link', { name: 'Transaction history' })).toHaveAttribute('href', '/transactions')
-    expect(within(navigation).getByRole('link', { name: 'Tag rules' })).toHaveAttribute('href', '/rules')
-    expect(within(navigation).queryByRole('link', { name: 'Upload a file' })).not.toBeInTheDocument()
-    expect(screen.getAllByText('Your financial data is secure and only accessible to you.')).toHaveLength(1)
+    await userEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    expect(shell()).toHaveClass('collapsed')
+    expect(localStorage.getItem('finanzbuddy.sidebar-collapsed')).toBe('yes')
+    expect(screen.getByRole('link', { name: 'finanzBuddy home' })).toBeInTheDocument()
+    for (const [name] of destinations) {
+      expect(within(navigation()).getByRole('link', { name })).toHaveAttribute('title', name)
+    }
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
+
+    cleanup()
+    openAt('/rules')
+    expect(shell()).toHaveClass('collapsed')
+    await userEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }))
+    expect(shell()).not.toHaveClass('collapsed')
+
+    cleanup()
+    openAt('/rules')
+    expect(shell()).not.toHaveClass('collapsed')
+  })
+
+  it('starts expanded and still collapses when the browser does not store the choice', async () => {
+    const read = Storage.prototype.getItem
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, key: string) {
+      if (key.endsWith('sidebar-collapsed')) throw new Error('blocked')
+      return read.call(this, key)
+    })
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
+    openAt('/dashboard')
+
+    expect(shell()).not.toHaveClass('collapsed')
+    await userEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    expect(shell()).toHaveClass('collapsed')
   })
 })
