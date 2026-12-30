@@ -172,11 +172,7 @@ export function TransactionHistoryPage() {
 
   return (
     <AppShell>
-      <PageHeading
-        className="transaction-history-heading"
-        title="Transaction history"
-        description="Review transactions from all of your processed statements."
-      />
+      <PageHeading title="Transaction history" />
 
       <section className="surface transactions-card history-card" aria-labelledby="history-transactions-heading">
         <div className="documents-toolbar history-toolbar">

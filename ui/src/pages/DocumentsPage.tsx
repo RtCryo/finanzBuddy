@@ -78,7 +78,6 @@ export function DocumentsPage() {
     <AppShell>
       <PageHeading
         title="Your documents"
-        description="Upload statements and track processing, all in one place."
         action={<Link className="button button-primary" to="/documents/upload"><span aria-hidden="true">＋</span> Upload document</Link>}
       />
 

@@ -47,7 +47,7 @@ export function DashboardPage() {
 
   return (
     <AppShell>
-      <PageHeading title="Dashboard" description="A quick overview of your documents and extracted transactions." />
+      <PageHeading title="Dashboard" />
 
       {error && <div className="notice notice-error list-notice" role="alert">{error}</div>}
       {isLoading && <div className="list-state" role="status">Loading your dashboard…</div>}

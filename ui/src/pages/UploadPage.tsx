@@ -113,7 +113,7 @@ export function UploadPage() {
 
   return (
     <AppShell>
-      <PageHeading title="Upload a document" description="Add a financial document to extract and organize its transactions." />
+      <PageHeading title="Upload a document" />
 
       <div className="upload-layout">
         <form className="surface upload-card" onSubmit={handleSubmit}>

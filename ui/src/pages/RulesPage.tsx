@@ -166,7 +166,7 @@ export function RulesPage() {
 
   return (
     <AppShell>
-      <PageHeading title="Tag rules" description="Automatically add your personal tags when transactions match."
+      <PageHeading title="Tag rules"
         action={<button type="button" className="button button-primary" onClick={beginCreate}
           disabled={loading || loadFailed}>New rule</button>} />
 
