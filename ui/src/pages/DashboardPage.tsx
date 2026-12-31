@@ -1,17 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { getDashboard } from '../api/dashboard'
 import { getErrorMessage } from '../api/errors'
 import { AppShell } from '../components/AppShell'
+import { ErrorNotice } from '../components/ErrorNotice'
+import { CategoriesIcon, CheckIcon, ClockIcon, DocumentIcon, TransactionsIcon, UsersIcon } from '../components/Icons'
+import { MetricCard } from '../components/MetricCard'
+import type { MetricTone } from '../components/MetricCard'
 import { PageHeading } from '../components/PageHeading'
 import type { DashboardMetrics } from '../types/dashboard'
 
-const metricCards: { key: keyof DashboardMetrics; label: string; icon: string; tone: string }[] = [
-  { key: 'totalDocuments', label: 'Total documents', icon: '▤', tone: 'summary-icon-green' },
-  { key: 'processedDocuments', label: 'Processed documents', icon: '✓', tone: 'summary-icon-green' },
-  { key: 'inProgressDocuments', label: 'Documents in progress', icon: '◷', tone: 'summary-icon-amber' },
-  { key: 'savedTransactions', label: 'Saved transactions', icon: '↔', tone: 'summary-icon-blue' },
-  { key: 'uniqueCategories', label: 'Unique categories', icon: '◈', tone: 'summary-icon-purple' },
-  { key: 'uniqueCounterparties', label: 'Unique counterparties', icon: '◎', tone: 'summary-icon-teal' },
+const metricCards: { key: keyof DashboardMetrics; label: string; icon: ReactNode; tone: MetricTone }[] = [
+  { key: 'totalDocuments', label: 'Total documents', icon: <DocumentIcon />, tone: 'accent' },
+  { key: 'processedDocuments', label: 'Processed documents', icon: <CheckIcon />, tone: 'success' },
+  { key: 'inProgressDocuments', label: 'Documents in progress', icon: <ClockIcon />, tone: 'amber' },
+  { key: 'savedTransactions', label: 'Saved transactions', icon: <TransactionsIcon />, tone: 'blue' },
+  { key: 'uniqueCategories', label: 'Unique categories', icon: <CategoriesIcon />, tone: 'purple' },
+  { key: 'uniqueCounterparties', label: 'Unique counterparties', icon: <UsersIcon />, tone: 'teal' },
 ]
 
 export function DashboardPage() {
@@ -45,20 +50,22 @@ export function DashboardPage() {
     }
   }, [refresh])
 
+  function retry() {
+    setError('')
+    setIsLoading(metrics === null)
+    void refresh()
+  }
+
   return (
     <AppShell>
-      <PageHeading title="Dashboard" description="A quick overview of your documents and extracted transactions." />
+      <PageHeading title="Dashboard" />
 
-      {error && <div className="notice notice-error list-notice" role="alert">{error}</div>}
+      {error && <ErrorNotice message={error} onRetry={retry} />}
       {isLoading && <div className="list-state" role="status">Loading your dashboard…</div>}
       {metrics && (
-        <section className="summary-grid dashboard-summary-grid" aria-label="Dashboard summary">
+        <section className="summary-grid" aria-label="Dashboard summary">
           {metricCards.map(({ key, label, icon, tone }) => (
-            <article className="surface summary-card" key={key}>
-              <span>{label}</span>
-              <strong>{metrics[key]}</strong>
-              <span className={`summary-icon ${tone}`} aria-hidden="true">{icon}</span>
-            </article>
+            <MetricCard key={key} label={label} value={metrics[key]} icon={icon} tone={tone} />
           ))}
         </section>
       )}

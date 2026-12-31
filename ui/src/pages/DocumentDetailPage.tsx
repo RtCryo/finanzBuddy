@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { getDocument, getDocumentTransactions } from '../api/documents'
 import { getErrorMessage } from '../api/errors'
 import { api } from '../api/client'
 import { AppShell } from '../components/AppShell'
 import { DocumentStatusBadge } from '../components/DocumentStatusBadge'
+import { ErrorNotice } from '../components/ErrorNotice'
+import { IconButton, IconLink } from '../components/IconButton'
+import { AlertIcon, BackIcon, ClockIcon, DownloadIcon } from '../components/Icons'
 import { TransactionDetailsDialog } from '../components/TransactionDetailsDialog'
 import {
   formatDateOnly,
@@ -32,6 +35,7 @@ export function DocumentDetailPage() {
   const [isDownloading, setIsDownloading] = useState(false)
   const requestId = useRef(0)
   const isLoading = loadedId !== id
+  const shownDocument = isLoading || error ? null : document
   const deduplicationSummary = document ? formatDeduplicationSummary(document) : null
   const allDuplicates = document?.status === 'PROCESSED' && document.savedTransactions === 0 && (document.skippedDuplicates ?? 0) > 0
   const isOpen = document?.status === 'PENDING' || document?.status === 'PROCESSING'
@@ -84,6 +88,11 @@ export function DocumentDetailPage() {
     const interval = window.setInterval(() => void load(), 5000)
     return () => window.clearInterval(interval)
   }, [isOpen, load])
+
+  function retry() {
+    setLoadedId(null)
+    void load()
+  }
 
   async function downloadOriginalFile() {
     if (!document) return
@@ -143,37 +152,33 @@ export function DocumentDetailPage() {
 
   return (
     <AppShell>
-      <Link className="back-link" to="/documents">← Back to documents</Link>
+      <div className="detail-heading">
+        <IconLink label="Back to documents" icon={<BackIcon />} to="/documents" className="quiet" />
+        <div className="detail-title">
+          <div>
+            <h1>{shownDocument?.originalFilename ?? 'Document details'}</h1>
+            {shownDocument && <DocumentStatusBadge status={shownDocument.status} />}
+          </div>
+          {shownDocument && (
+            <p>Uploaded {formatInstant(shownDocument.createdAt)} · {shownDocument.type} · Document ID {shownDocument.id}</p>
+          )}
+        </div>
+        {shownDocument && (
+          <IconButton
+            label={`Download original file ${shownDocument.originalFilename}`}
+            icon={<DownloadIcon />}
+            onClick={() => void downloadOriginalFile()}
+            disabled={isDownloading}
+          />
+        )}
+      </div>
       {isLoading ? (
         <div className="detail-state" role="status">Loading document…</div>
       ) : error ? (
-        <div className="notice notice-error detail-notice" role="alert">{error}</div>
+        <ErrorNotice message={error} onRetry={retry} />
       ) : document ? (
         <>
-          <section className="detail-heading">
-            <div className="detail-header-row">
-              <div className="detail-title-row">
-                <h1>{document.originalFilename}</h1>
-                <DocumentStatusBadge status={document.status} />
-              </div>
-              <div className="detail-actions">
-                <button
-                  className="download-button"
-                  type="button"
-                  aria-label={`Download original file ${document.originalFilename}`}
-                  title="Download original file"
-                  onClick={() => void downloadOriginalFile()}
-                  disabled={isDownloading}
-                >
-                  <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                    <path d="M10 3.5v9m-3.5-3.5L10 12.5l3.5-3.5M4.5 14.5v1A1.5 1.5 0 0 0 6 17h8a1.5 1.5 0 0 0 1.5-1.5v-1" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-            <p>Uploaded {formatInstant(document.createdAt)} · {document.type} · Document ID {document.id}</p>
-          </section>
-          {downloadError && <div className="notice notice-error detail-notice" role="alert">{downloadError}</div>}
+          {downloadError && <div className="notice notice-error" role="alert">{downloadError}</div>}
           <section className="surface detail-information" aria-labelledby="file-information-heading">
             <h2 id="file-information-heading">File information</h2>
             <dl>
@@ -185,14 +190,14 @@ export function DocumentDetailPage() {
           </section>
           {document.status === 'PENDING' || document.status === 'PROCESSING' ? (
             <section className="surface processing-panel" aria-live="polite">
-              <span className="processing-symbol" aria-hidden="true">◷</span>
+              <span className="processing-symbol" aria-hidden="true"><ClockIcon size={32} /></span>
               <h2>{document.status === 'PENDING' ? 'Your document is queued for processing' : 'Your document is being processed'}</h2>
               <p>We’re extracting transactions from this file. Status refreshes automatically every 5 seconds.</p>
             </section>
           ) : document.status === 'FAILED' ? (
             <section className="surface failed-panel" aria-labelledby="failed-title">
               <div className="failed-panel-heading">
-                <span className="failed-symbol" aria-hidden="true">!</span>
+                <span className="failed-symbol" aria-hidden="true"><AlertIcon size={24} /></span>
                 <div>
                   <h2 id="failed-title">We couldn’t process this document</h2>
                   <p>Check the file and try uploading it again.</p>
@@ -209,11 +214,11 @@ export function DocumentDetailPage() {
                 <h2 id="transactions-title">Transactions</h2>
                 <p>Normalized data extracted from this document</p>
               </div>
-              {transactionsError && <div className="notice notice-error detail-notice" role="alert">{transactionsError}</div>}
+              {transactionsError && <ErrorNotice className="list-notice" message={transactionsError} onRetry={() => void load()} />}
               {areTransactionsLoading ? (
                 <div className="detail-state" role="status">Loading transactions…</div>
               ) : transactions.length === 0 ? (
-                allDuplicates ? (
+                transactionsError ? null : allDuplicates ? (
                   <div className="transactions-empty" role="status">
                     All transactions in this file were already imported, so none were added. {document.skippedDuplicates} {document.skippedDuplicates === 1 ? 'duplicate' : 'duplicates'} skipped.
                   </div>
@@ -238,7 +243,7 @@ export function DocumentDetailPage() {
                         role="row"
                         key={transaction.id}
                         onClick={(event) => {
-                          const opener = event.currentTarget.querySelector<HTMLButtonElement>('.transaction-row-action')
+                          const opener = event.currentTarget.querySelector<HTMLButtonElement>('.row-action')
                           if (!opener) return
                           transactionOpenerRef.current = opener
                           setSelectedTransaction(transaction)
@@ -246,7 +251,7 @@ export function DocumentDetailPage() {
                       >
                         <span className="transaction-action-cell" role="cell">
                           <button
-                            className="transaction-row-action"
+                            className="row-action"
                             type="button"
                             aria-label={`View transaction details: ${normalizeTransactionText(transaction.description) || normalizeTransactionText(transaction.counterparty) || 'transaction'}`}
                           />
