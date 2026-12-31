@@ -354,4 +354,32 @@ describe('DocumentDetailPage', () => {
     append.mockRestore()
     get.mockRestore()
   })
+  it('has one page heading in every state and leads back to the documents', async () => {
+    vi.mocked(getDocument).mockRejectedValueOnce(new Error('offline')).mockResolvedValue(processingDocument)
+    const user = userEvent.setup()
+    renderDetail()
+    const headings = () => screen.getAllByRole('heading', { level: 1 }).map((heading) => heading.textContent)
+
+    expect(screen.getByRole('status')).toHaveTextContent('Loading document…')
+    expect(headings()).toEqual(['Document details'])
+    expect(screen.getByRole('link', { name: 'Back to documents' })).toHaveAttribute('href', '/documents')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('We could not load this document.')
+    expect(headings()).toEqual(['Document details'])
+
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'statement.csv' })).toBeInTheDocument()
+    expect(headings()).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Download original file statement.csv' }))
+      .toHaveAttribute('title', 'Download original file statement.csv')
+  })
+
+  it('does not call the transactions empty when they could not be loaded', async () => {
+    vi.mocked(getDocument).mockResolvedValue(processedDocument)
+    vi.mocked(getDocumentTransactions).mockRejectedValue(new Error('offline'))
+    renderDetail()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('transactions')
+    expect(screen.queryByText('No transactions are available for this document yet.')).not.toBeInTheDocument()
+  })
 })

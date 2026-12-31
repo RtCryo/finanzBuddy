@@ -1,21 +1,21 @@
-type FromLocation = {
-  pathname?: string
-  search?: string
-  hash?: string
-}
+export const DEFAULT_PATH = '/dashboard'
+
+type Address = { pathname: string; search: string; hash: string }
 
 export function safeReturnPath(path: string | null | undefined) {
-  if (!path || !isProtectedWorkspacePath(path)) return '/dashboard'
+  if (!path || !isProtectedWorkspacePath(path)) return DEFAULT_PATH
   return path
 }
 
-export function returnPathFromLocation(state: unknown, search: string) {
-  const from = (state as { from?: FromLocation } | null)?.from
-  const destination = from?.pathname
-    ? `${from.pathname}${from.search ?? ''}${from.hash ?? ''}`
-    : null
-  const requestedPath = new URLSearchParams(search).get('next')
-  return safeReturnPath(destination ?? requestedPath)
+/**
+ * The page that a visitor asked for. `/login` and `/register` are only ways into signing in, so there
+ * the destination is what their `next` parameter names.
+ */
+export function requestedPath({ pathname, search, hash }: Address) {
+  if (/^\/(?:login|register)\/?$/i.test(pathname)) {
+    return safeReturnPath(new URLSearchParams(search).get('next'))
+  }
+  return safeReturnPath(`${pathname}${search}${hash}`)
 }
 
 function isProtectedWorkspacePath(path: string) {
@@ -34,5 +34,6 @@ function isProtectedWorkspacePath(path: string) {
     || pathname === '/transactions'
     || pathname === '/documents'
     || pathname === '/documents/upload'
+    || pathname === '/rules'
     || /^\/documents\/\d+$/.test(pathname)
 }
