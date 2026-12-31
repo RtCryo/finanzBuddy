@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { IconButton } from './IconButton'
+import { CloseIcon, PlusIcon, SearchIcon } from './Icons'
 import type { TagDraft, TransactionTag } from '../types/transaction'
 
 export function TagSelection({ choices, selected, onChange, allowCreate = false, disabled = false, label = 'Tags' }: {
@@ -56,20 +58,20 @@ export function TagSelection({ choices, selected, onChange, allowCreate = false,
       {selected.length > 0 && <span className="tag-selection-count">{selected.length} selected</span>}
     </div>
     {selected.length > 0 && <div className="tag-chips">
-      {selected.map(tag => <span className="tag-chip" key={tag.id ?? tag.name}>
+      {selected.map(tag => <span className="tag-chip tag-chip-removable" key={tag.id ?? tag.name}>
         <span>{tag.name}</span>
-        <button type="button" disabled={disabled} aria-label={`Remove tag ${tag.name}`} onClick={() => {
+        <IconButton label={`Remove tag ${tag.name}`} icon={<CloseIcon size={16} />} className="quiet" disabled={disabled} onClick={() => {
           onChange(selected.filter(item => item !== tag))
           setAnnouncement(`Removed ${tag.name}`)
           input.current?.focus()
-        }}><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M4 4 12 12M12 4 4 12" /></svg></button>
+        }} />
       </span>)}
     </div>}
     <label className="visually-hidden" htmlFor={`${id}-search`}>Search{allowCreate ? ' or create' : ''} tags</label>
-    <div className="tag-search-wrap">
-      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="8.8" cy="8.8" r="5.8" stroke="currentColor" strokeWidth="1.5" /><path d="m13.2 13.2 4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+    <div className="field field-inset tag-search">
+      <SearchIcon />
       <input id={`${id}-search`} ref={input} value={query} disabled={disabled} maxLength={255}
-        aria-expanded={isOpen} aria-controls={`${id}-choices`} autoComplete="off"
+        autoComplete="off"
         placeholder={allowCreate ? 'Search or create a tag' : 'Search your tags'}
         onFocus={() => { cancelPendingClose(); setIsOpen(true) }} onBlur={scheduleClose}
         onClick={() => setIsOpen(true)}
@@ -77,12 +79,12 @@ export function TagSelection({ choices, selected, onChange, allowCreate = false,
           if (event.key === 'Enter') { event.preventDefault(); addName() }
           if (event.key === 'Escape') { setIsOpen(false); setQuery('') }
         }} />
-      {query && <button className="tag-search-clear" type="button" aria-label="Clear tag search"
-        onMouseDown={event => event.preventDefault()} onClick={() => { setQuery(''); input.current?.focus() }}>×</button>}
+      {query && <IconButton label="Clear tag search" icon={<CloseIcon size={16} />} className="quiet tag-search-clear"
+        onMouseDown={event => event.preventDefault()} onClick={() => { setQuery(''); input.current?.focus() }} />}
       {isOpen && !disabled && <div className="tag-choices" id={`${id}-choices`} role="listbox" aria-label="Available tags">
         {available.map(tag => <button className="tag-choice" role="option" aria-selected="false" type="button" key={tag.id}
           onMouseDown={event => event.preventDefault()} onClick={() => add(tag)}>
-          <span className="tag-choice-mark" aria-hidden="true">＋</span><span className="tag-choice-name">{tag.name}</span>
+          <span className="tag-choice-mark" aria-hidden="true"><PlusIcon size={14} /></span><span className="tag-choice-name">{tag.name}</span>
           <span className="tag-choice-hint">Add</span>
         </button>)}
         {matching.length > available.length && <span className="tag-choice-empty">Type to narrow the list · {matching.length - available.length} more</span>}
@@ -94,7 +96,7 @@ export function TagSelection({ choices, selected, onChange, allowCreate = false,
         {allowCreate && query.trim() && !choices.some(tag => normalize(tag.name) === normalize(query)) &&
           <button className="tag-choice tag-choice-create" role="option" aria-selected="false" type="button"
             onMouseDown={event => event.preventDefault()} onClick={addName}>
-            <span className="tag-choice-mark" aria-hidden="true">＋</span><span>Create <strong>“{query.trim()}”</strong></span>
+            <span className="tag-choice-mark" aria-hidden="true"><PlusIcon size={14} /></span><span>Create <strong>“{query.trim()}”</strong></span>
           </button>}
       </div>}
     </div>

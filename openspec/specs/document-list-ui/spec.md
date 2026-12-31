@@ -49,8 +49,23 @@ The system SHALL show the number of saved transactions and the number skipped as
 - **WHEN** a processed document has no saved and skipped numbers
 - **THEN** the list and detail page show no deduplication text for it
 
+### Requirement: Users can page through documents
+When the documents do not fit on one page, the list SHALL offer previous and next as icons at the ends of one segmented control with the current page and the number of pages between them. While another page or a search result loads, the previous rows SHALL stay visible with a loading status. Automatic polling SHALL NOT show a loading status or move anything by itself.
+
+#### Scenario: Next page
+- **WHEN** a user activates "Next page"
+- **THEN** the previous rows stay until the next ones have loaded, and the control keeps its position if both pages have equally many rows
+
+#### Scenario: Last page
+- **WHEN** the last page is shown
+- **THEN** next stays visible and is disabled
+
+#### Scenario: Polling
+- **WHEN** the list refreshes automatically and nothing has changed
+- **THEN** nothing on the page moves or flickers
+
 ## Related implementation and history
 
 - Documentation: [UI map](../../../docs/README.md#subsystem-map), [UI README](../../../ui/README.md)
 - Implementation: [`DocumentsPage.tsx`](../../../ui/src/pages/DocumentsPage.tsx), [`DocumentController.java`](../../../api-gateway/src/main/java/com/finanzbuddy/api/document/controller/DocumentController.java), [`DocumentService.java`](../../../api-gateway/src/main/java/com/finanzbuddy/api/document/service/DocumentService.java)
-- History: [initial UI](../../changes/archive/2026-09-28-ui/), [document and transaction UI polish](../../changes/archive/2026-10-10-polish-document-transaction-ui/)
+- History: [initial UI](../../changes/archive/2026-09-28-ui/), [document and transaction UI polish](../../changes/archive/2026-10-10-polish-document-transaction-ui/), [shared homeBuddy style](../../changes/archive/2026-12-30-adopt-calendar-ui-style/)

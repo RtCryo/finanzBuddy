@@ -16,14 +16,14 @@ This document describes the current repository architecture and the boundaries b
 
 ## System overview
 
-finanzBuddy is a monorepo application for uploading financial documents, extracting transactions, and reviewing the resulting data. The browser sends `/api/auth/` to authBuddy through the UI and other `/api/` requests to the API Gateway. authBuddy owns account credentials and token issuance; the gateway validates homeBuddy tokens and owns document APIs. The parser consumes upload events asynchronously and reports processing status back to the gateway.
+finanzBuddy is a monorepo application for uploading financial documents, extracting transactions, and reviewing the resulting data. The browser signs in on authBuddy's own host, sends the code exchange, token renewal, and sign-out to `/api/auth/` on the UI, which forwards them to authBuddy, and sends other `/api/` requests to the API Gateway. authBuddy owns account credentials and token issuance; the gateway validates homeBuddy tokens and owns document APIs. The parser consumes upload events asynchronously and reports processing status back to the gateway.
 
 ```text
 Browser
   │ HTTPS / same-origin /api
   ▼
 UI (React SPA, served by Nginx) ── /api proxy ──► API Gateway (Spring Boot)
-          └── /api/auth/ proxy ──► authBuddy (account credentials, RS256 JWT, JWKS)
+          └── /api/auth/{token,refresh,logout} ──► authBuddy (accounts, sessions, RS256 JWT, JWKS)
                                                        │          │
                                   document metadata ───┘          ├──► SeaweedFS S3 gateway
                                                        │          │    original documents
@@ -54,7 +54,7 @@ The API Gateway and parser service use the same PostgreSQL database and S3 bucke
 
 | Component | Responsibility | Main implementation areas |
 |---|---|---|
-| UI | Registration/login, dashboard, document upload/list/detail, transaction history and editing | `ui/src/pages/`, `ui/src/components/`, `ui/src/api/` |
+| UI | Sign-in session through authBuddy, dashboard, document upload/list/detail, transaction history and editing | `ui/src/auth/`, `ui/src/pages/`, `ui/src/components/`, `ui/src/api/` |
 | API Gateway | JWKS token validation and local account projection, document upload and ownership, document status, dashboard/history APIs, transaction category/version, tag and rule operations, import-time rule application, outbox delivery | `api-gateway/src/main/java/com/finanzbuddy/api/` |
 | Parser Service | Kafka consumption, object download, format-specific parsing, deduplication, transaction persistence, status reporting | `parser-service/src/main/java/com/finanzbuddy/parser/` |
 | PostgreSQL | Shared relational store; each service applies its own Liquibase changelog | `api-gateway/src/main/resources/db/changelog/`, `parser-service/src/main/resources/db/changelog/` |
@@ -86,7 +86,7 @@ Gateway migration 011 adds owner-scoped rules, ordered conditions, and per-rule 
 
 ## Document processing flow
 
-1. The user signs in through authBuddy and uploads a file through `POST /documents` with its homeBuddy token. The default accepted upload type is `CSV`; PDF/XML are recognized by the gateway but rejected unless configured and supported by a running parser. The gateway's multipart limit is 10 MB per file.
+1. The user signs in through authBuddy and uploads a file through `POST /documents` with its homeBuddy token (the UI renews first unless the token lasts five more minutes, and repeats the upload once if it expired on the way). The default accepted upload type is `CSV`; PDF/XML are recognized by the gateway but rejected unless configured and supported by a running parser. The gateway's multipart limit is 10 MB per file.
 2. The gateway creates a `PENDING` document row, stores the original under `users/{userId}/{documentId}-{originalFilename}` in the configured S3 bucket, then stores the object path and upload event in one database transaction. Failed finalization cleans up the orphaned object/row where possible.
 3. The scheduled outbox relay publishes the persisted JSON event to `documents.{type}` with the document ID as the Kafka key, then marks it delivered. Failed sends are retried with backoff and eventually dead-lettered in the outbox. Delivery is at-least-once; the gateway relay assumes one gateway instance, while the parser deduplicates redelivered events by document ID and repeated bank transactions by content (see step 4).
 4. The parser's configured listener downloads the object, routes it to the format-specific parser, and writes a `processed_documents` marker plus the extracted rows to `transactions` transactionally. Under a per-owner PostgreSQL advisory lock it saves only rows the owner does not already have, compared by booking date, value date, amount, currency, counterparty, and description and matched by quantity, and records the saved and skipped counts on the marker. The marker also remembers whether the gateway accepted `PROCESSED`; historic markers with stored rows are queued for a fresh report, and all unconfirmed documents of the owner are retried when another of that owner's documents is handled, so a lost status report cannot hide stored transactions. CSV is enabled by default; PDF and XML listeners are disabled and their parsers are stubs.
@@ -122,11 +122,13 @@ outbox publish (api-gateway, child of the stored context; scheduled relay)
 Rule create and update requests accept an existing owned tag ID or a new tag name. The Gateway resolves a new name and saves the rule within one transaction, so failures roll back both.
 Category conditions may also request new personal category names. The Gateway validates that each name belongs to a Category condition and saves those dictionary entries with the rule in the same transaction. Rule authoring never assigns a transaction category or creates a category version.
 
-The UI sends API requests to `/api`. Vite and Nginx proxy `/api/auth/` to authBuddy (`auth:8080` over the internal `finanzbuddy-identity` network), and other `/api/` requests to the gateway. The auth rule precedes the general API rule. Nginx returns 404 for `/api/actuator` and `/api/internal`. Gateway `/auth/**` routes do not exist.
+The UI sends API requests to `/api`. Nginx forwards exactly `/api/auth/token`, `/api/auth/refresh`, and `/api/auth/logout` to authBuddy (`auth:8080` over the internal `finanzbuddy-identity` network), answers everything else under `/api/auth/` with 404, and forwards other `/api/` requests to the gateway. Nginx returns 404 for `/api/actuator` and `/api/internal`. Gateway `/auth/**` routes do not exist.
+
+Signing in follows the root capability `homebuddy-single-sign-on`: the browser goes to `auth.<base>` for an authorization code (PKCE), comes back to `/auth/callback`, and exchanges it on the UI origin. authBuddy answers with a 15-minute access token, which the UI keeps in memory only, and sets the renewal cookie `__Secure-homebuddy-renewal` (`HttpOnly`, path `/api/auth/`), which never reaches the gateway. The proxy passes `Origin`, `Cookie`, `Set-Cookie`, and the client address on. See the [UI README](../ui/README.md#signing-in).
 
 | Route | Authentication | Purpose |
 |---|---|---|
-| `POST /api/auth/register`, `POST /api/auth/login` on the UI origin | Public | authBuddy creates or signs in to the shared homeBuddy account and issues a JWT |
+| `POST /api/auth/token`, `/refresh`, `/logout` on the UI origin | authBuddy: code with PKCE verifier, or renewal cookie, and the UI's `Origin` | Obtain and renew the access token, and sign out of all products |
 | `GET /dashboard` | User JWT | Owner-scoped aggregate document/transaction metrics |
 | `POST /documents`, `GET /documents`, `GET /documents/{id}` | User JWT | Upload and list/read owned documents |
 | `GET /documents/{id}/transactions`, `GET /documents/{id}/download` | User JWT | Read processed transactions and download the original file for an owned document |

@@ -1,13 +1,23 @@
-import { render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
 import { UploadPage } from './UploadPage'
 
 describe('UploadPage', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
+  })
+
+  afterEach(cleanup)
+
+  it('says once, before a file is selected, that documents stay private', () => {
+    render(<MemoryRouter><UploadPage /></MemoryRouter>)
+
+    expect(screen.getAllByText('Your documents stay private')).toHaveLength(1)
+    expect(screen.getAllByText(/only available to your account/)).toHaveLength(1)
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
   })
 
   it('does not call a failed upload complete', async () => {
