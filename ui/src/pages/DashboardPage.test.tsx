@@ -74,6 +74,20 @@ describe('DashboardPage', () => {
     expect(screen.getByText('24')).toBeInTheDocument()
   })
 
+  it('draws every metric icon as an SVG and has one page heading', async () => {
+    vi.mocked(getDashboard).mockResolvedValue(populatedMetrics)
+    render(<MemoryRouter><DashboardPage /></MemoryRouter>)
+    await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+
+    const icons = [...document.querySelectorAll('.summary-icon')]
+    expect(icons).toHaveLength(6)
+    for (const icon of icons) {
+      expect(icon.querySelector('svg')).toBeInTheDocument()
+      expect(icon).toHaveTextContent('')
+    }
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+  })
+
   it('polls every five seconds and cancels polling on unmount', async () => {
     vi.mocked(getDashboard).mockResolvedValue(populatedMetrics)
     const { unmount } = render(<MemoryRouter><DashboardPage /></MemoryRouter>)

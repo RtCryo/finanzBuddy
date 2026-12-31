@@ -9,6 +9,8 @@ import {
 import { getErrorMessage } from '../api/errors'
 import { formatDateOnly, formatInstant, formatTransactionCategory, formatTransactionText } from '../format'
 import type { RelatedExpense, RelatedExpensePage, TagDraft, TransactionRecord, TransactionTag, TransactionVersion } from '../types/transaction'
+import { IconButton } from './IconButton'
+import { ArrowRightIcon, CloseIcon, EditIcon } from './Icons'
 import { TagSelection } from './TagSelection'
 import { getRelatedExpenses } from '../api/transactions'
 
@@ -299,17 +301,13 @@ function TransactionDetailsContent({
       <div className="transaction-details-heading">
         <h2 ref={headingRef} tabIndex={-1} id="transaction-details-title">{isEditing ? 'Edit transaction' : 'Transaction details'}</h2>
         {!isEditing && isLatestVersion && (
-          <button className="button button-secondary" type="button" onClick={() => {
+          <IconButton label="Edit transaction" icon={<EditIcon />} className="quiet" onClick={() => {
             setTagDraft(tags)
             setCategory(displayedTransaction.category ?? '')
             setIsEditing(true)
-          }} disabled={isLoading || isOpeningTarget}>
-            Edit transaction
-          </button>
+          }} disabled={isLoading || isOpeningTarget} />
         )}
-        <button className="transaction-details-close" type="button" aria-label="Close transaction details" onClick={closeDialog}>
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" /></svg>
-        </button>
+        <IconButton label="Close transaction details" icon={<CloseIcon />} className="quiet" onClick={closeDialog} />
       </div>
       <div ref={scrollRef} className="transaction-details-scroll">
         <div className="transaction-details-summary">
@@ -334,6 +332,8 @@ function TransactionDetailsContent({
               className="transaction-version-tabs"
               role="tablist"
               aria-label="Transaction versions"
+              // The versions are disabled while editing; the list must still scroll by keyboard.
+              tabIndex={isEditing ? 0 : undefined}
               style={{
                 '--selected-version-offset': `${versionIndicator.offset}px`,
                 '--selected-version-width': `${versionIndicator.width}px`,
@@ -352,7 +352,7 @@ function TransactionDetailsContent({
                   disabled={isEditing}
                 >
                   {index === 0 ? 'Original' : `Version ${version.versionNumber}`}
-                  {index === latestVersionIndex && <span>Current</span>}
+                  {index === latestVersionIndex && <>{' '}<span>Current</span></>}
                 </button>
               ))}
             </div>
@@ -374,7 +374,7 @@ function TransactionDetailsContent({
                 {changes.map(({ label, previousValue, currentValue }) => (
                   <div key={label}>
                     <dt>{label}</dt>
-                    <dd><span>{previousValue}</span><span aria-hidden="true">→</span><strong>{currentValue}</strong></dd>
+                    <dd><span>{previousValue}</span><ArrowRightIcon size={14} /><strong>{currentValue}</strong></dd>
                   </div>
                 ))}
               </dl>
@@ -394,7 +394,7 @@ function TransactionDetailsContent({
               <dt>Category</dt>
               <dd>
                 {isEditing ? (
-                  <div className="transaction-category-edit-control">
+                  <div className="field">
                     <select
                       aria-label="Transaction category"
                       value={isCreatingCategory ? createCategoryOption : category}
@@ -408,10 +408,10 @@ function TransactionDetailsContent({
                       <option value="" disabled>Select a category</option>
                       {category && !categories.includes(category) && <option value={category}>{category}</option>}
                       {categories.map((value) => <option key={value} value={value}>{value}</option>)}
-                      <option value={createCategoryOption}>+ Create category…</option>
+                      <option value={createCategoryOption}>Create category…</option>
                     </select>
                     {isCreatingCategory && (
-                      <label>
+                      <label className="field">
                         <span>New category name</span>
                         <input
                           aria-label="New personal category"
@@ -556,7 +556,7 @@ function RelatedExpenses({ transactionId, counterparty, onNavigate, navigationDi
                     aria-disabled={openingId !== null || navigationDisabled}
                     aria-busy={openingId === row.id}
                     onClick={() => void openExpense(row.id)}>
-                    <span>{formatDateOnly(row.valueDate)}</span>
+                    <span>{formatDateOnly(row.valueDate)}</span>{' '}
                     <strong>{formatTransactionAmount(row.amount)} {row.currency || '—'}</strong>
                   </button>
                 </li>

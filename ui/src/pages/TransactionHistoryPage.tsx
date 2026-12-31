@@ -1,33 +1,31 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { getTransactionHistory, getTransactionTags, UNCATEGORIZED_CATEGORY } from '../api/transactions'
 import { HistoryTagFilter } from '../components/HistoryTagFilter'
 import type { TransactionTag } from '../types/transaction'
 import { getErrorMessage } from '../api/errors'
 import { AppShell } from '../components/AppShell'
+import { ErrorNotice } from '../components/ErrorNotice'
+import { SearchIcon, SortAscendingIcon, SortDescendingIcon, SortIcon, TransactionsIcon } from '../components/Icons'
 import { PageHeading } from '../components/PageHeading'
+import { Stepper } from '../components/Stepper'
 import { TransactionDetailsDialog } from '../components/TransactionDetailsDialog'
 import { formatDateOnly, formatTransactionCategory, formatTransactionText, normalizeTransactionText, transactionAmountTone } from '../format'
 import type {
-  TransactionHistoryPage as TransactionHistoryResult,
   TransactionHistorySortDirection,
   TransactionHistorySortField,
   TransactionRecord,
 } from '../types/transaction'
+import { useListView } from './useListView'
 
 const PAGE_SIZE = 20
 
 type PaginationItem = number | 'left-ellipsis' | 'right-ellipsis'
 
 export function TransactionHistoryPage() {
-  const [transactions, setTransactions] = useState<TransactionRecord[]>([])
-  const [categories, setCategories] = useState<string[]>([])
   const [tagChoices, setTagChoices] = useState<TransactionTag[]>([])
   const [selectedTags, setSelectedTags] = useState<TransactionTag[]>([])
   const [tagMode, setTagMode] = useState<'AND' | 'OR'>('AND')
   const [tagError, setTagError] = useState('')
-  const [hasUncategorized, setHasUncategorized] = useState(false)
-  const [totalElements, setTotalElements] = useState(0)
-  const [totalPages, setTotalPages] = useState(0)
   const [page, setPage] = useState(0)
   const [query, setQuery] = useState('')
   const [appliedQuery, setAppliedQuery] = useState('')
@@ -36,49 +34,36 @@ export function TransactionHistoryPage() {
   const [category, setCategory] = useState('')
   const [sortField, setSortField] = useState<TransactionHistorySortField>('valueDate')
   const [sortDirection, setSortDirection] = useState<TransactionHistorySortDirection>('DESC')
-  const [error, setError] = useState('')
-  const [isLoading, setIsLoading] = useState(true)
-  const [isTagFilterLoading, setIsTagFilterLoading] = useState(false)
   const [selectedTransaction, setSelectedTransaction] = useState<TransactionRecord | null>(null)
   const transactionOpenerRef = useRef<HTMLElement | null>(null)
-  const requestId = useRef(0)
 
-  const loadTransactions = useCallback(async () => {
-    const currentRequest = ++requestId.current
-    try {
-      const result: TransactionHistoryResult = await getTransactionHistory({
-        page,
-        size: PAGE_SIZE,
-        ...(appliedQuery ? { query: appliedQuery } : {}),
-        ...(from ? { from } : {}),
-        ...(to ? { to } : {}),
-        ...(category ? { category } : {}),
-        ...(selectedTags.length ? { tagIds: selectedTags.map(tag => tag.id) } : {}),
-        tagMode,
-        sortField,
-        sortDirection,
-      })
-      if (currentRequest !== requestId.current) return
-      if (page > 0 && page >= result.totalPages) {
-        setPage(Math.max(0, result.totalPages - 1))
-        return
-      }
-      setTransactions(result.content)
-      setTotalElements(result.totalElements)
-      setTotalPages(result.totalPages)
-      setCategories(result.categories)
-      setHasUncategorized(result.hasUncategorized)
-      setError('')
-    } catch (requestError) {
-      if (currentRequest !== requestId.current) return
-      setError(getErrorMessage(requestError, 'We could not load your transaction history.'))
-    } finally {
-      if (currentRequest === requestId.current) {
-        setIsLoading(false)
-        setIsTagFilterLoading(false)
-      }
+  const load = useCallback(async (isCurrent: () => boolean) => {
+    const result = await getTransactionHistory({
+      page,
+      size: PAGE_SIZE,
+      ...(appliedQuery ? { query: appliedQuery } : {}),
+      ...(from ? { from } : {}),
+      ...(to ? { to } : {}),
+      ...(category ? { category } : {}),
+      ...(selectedTags.length ? { tagIds: selectedTags.map(tag => tag.id) } : {}),
+      tagMode,
+      sortField,
+      sortDirection,
+    })
+    if (page > 0 && page >= result.totalPages) {
+      if (isCurrent()) setPage(Math.max(0, result.totalPages - 1))
+      return null
     }
+    return { ...result, page }
   }, [appliedQuery, category, from, page, sortDirection, sortField, to, selectedTags, tagMode])
+
+  const { loaded, shown, isCurrent, isLoading, error, refresh, retry, update } = useListView(
+    JSON.stringify([
+      page, appliedQuery, from, to, category, selectedTags.map(tag => tag.id), tagMode, sortField, sortDirection,
+    ]),
+    load,
+    'We could not load your transaction history.',
+  )
 
   const loadTags = useCallback(async () => {
     try { setTagChoices(await getTransactionTags()); setTagError('') }
@@ -91,15 +76,9 @@ export function TransactionHistoryPage() {
   }, [loadTags])
 
   useEffect(() => {
-    const initialLoad = window.setTimeout(() => void loadTransactions(), 0)
-    return () => window.clearTimeout(initialLoad)
-  }, [loadTransactions])
-
-  useEffect(() => {
     const timer = window.setTimeout(() => {
       const nextQuery = query.trim()
       if (nextQuery !== appliedQuery) {
-        setIsLoading(true)
         setAppliedQuery(nextQuery)
         setPage(0)
       }
@@ -108,7 +87,6 @@ export function TransactionHistoryPage() {
   }, [appliedQuery, query])
 
   function clearFilters() {
-    setIsLoading(true)
     setQuery('')
     setAppliedQuery('')
     setFrom('')
@@ -120,7 +98,6 @@ export function TransactionHistoryPage() {
   }
 
   function changeSort(field: TransactionHistorySortField) {
-    setIsLoading(true)
     if (field === sortField) {
       setSortDirection((current) => current === 'ASC' ? 'DESC' : 'ASC')
     } else {
@@ -130,68 +107,62 @@ export function TransactionHistoryPage() {
     setPage(0)
   }
 
-  function changePage(nextPage: number) {
-    if (nextPage === page) return
-    setIsLoading(true)
-    setPage(nextPage)
-  }
-
   function changeFrom(value: string) {
     if (value === from) return
-    setIsLoading(true)
     setFrom(value)
     setPage(0)
   }
 
   function changeTo(value: string) {
     if (value === to) return
-    setIsLoading(true)
     setTo(value)
     setPage(0)
   }
 
   function changeCategory(value: string) {
     if (value === category) return
-    setIsLoading(true)
     setCategory(value)
     setPage(0)
   }
 
   function handleTransactionSaved(updated: TransactionRecord) {
     setSelectedTransaction((current) => current?.id === updated.id ? updated : current)
-    setTransactions((current) => current.map((transaction) => transaction.id === updated.id ? updated : transaction))
+    update((result) => ({
+      ...result,
+      content: result.content.map((transaction) => transaction.id === updated.id ? updated : transaction),
+    }))
     // Refresh the current page and category choices without resetting pagination or filters.
-    void loadTransactions()
+    void refresh()
     void loadTags()
   }
 
   const hasFilters = Boolean(query || from || to || category || selectedTags.length || tagMode !== 'AND')
-  const firstResult = totalElements === 0 ? 0 : page * PAGE_SIZE + 1
-  const lastResult = Math.min((page + 1) * PAGE_SIZE, totalElements)
-  const paginationItems = getPaginationItems(totalPages, page)
+  const transactions = shown?.content ?? []
+  const totalElements = loaded?.totalElements ?? 0
+  const totalPages = loaded?.totalPages ?? 0
 
   return (
     <AppShell>
-      <PageHeading
-        className="transaction-history-heading"
-        title="Transaction history"
-        description="Review transactions from all of your processed statements."
-      />
+      <PageHeading title="Transaction history" />
 
       <section className="surface transactions-card history-card" aria-labelledby="history-transactions-heading">
         <div className="documents-toolbar history-toolbar">
           <div className="history-title-row">
             <div>
               <h2 id="history-transactions-heading">All transactions</h2>
-              <p>{totalElements} {totalElements === 1 ? 'transaction' : 'transactions'}</p>
+              <p className="list-count">
+                {isLoading && transactions.length > 0
+                  ? <span role="status">Loading transactions…</span>
+                  : loaded && isCurrent && `${totalElements} ${totalElements === 1 ? 'transaction' : 'transactions'}`}
+              </p>
             </div>
-            <button className="button button-secondary clear-filters-button" type="button" onClick={clearFilters} disabled={!hasFilters}>
+            <button className="button button-secondary" type="button" onClick={clearFilters} disabled={!hasFilters}>
               Clear filters
             </button>
           </div>
-          <div className="history-filters" aria-label="Transaction filters">
-            <label className="search-field history-search-field">
-              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="8.8" cy="8.8" r="5.8" stroke="currentColor" strokeWidth="1.5" /><path d="m13.2 13.2 4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+          <div className="history-filters" role="group" aria-label="Transaction filters">
+            <label className="field field-inset">
+              <SearchIcon />
               <span className="visually-hidden">Search description or counterparty</span>
               <input
                 aria-label="Search description or counterparty"
@@ -200,48 +171,38 @@ export function TransactionHistoryPage() {
                 placeholder="Search transactions"
               />
             </label>
-            <label className="history-date-field">
-              <span>From</span>
+            <label className="field field-inset">
+              <span className="field-prefix">From</span>
               <input aria-label="Value date from" type="date" value={from} onChange={(event) => changeFrom(event.target.value)} />
             </label>
-            <label className="history-date-field">
-              <span>To</span>
+            <label className="field field-inset">
+              <span className="field-prefix">To</span>
               <input aria-label="Value date to" type="date" value={to} onChange={(event) => changeTo(event.target.value)} />
             </label>
-            <label className="history-category-field">
+            <label className="field">
               <span className="visually-hidden">Filter by category</span>
               <select aria-label="Filter by category" value={category} onChange={(event) => changeCategory(event.target.value)}>
                 <option value="">All categories</option>
-                {categories.map((value) => <option key={value} value={value}>{value}</option>)}
-                {hasUncategorized && <option value={UNCATEGORIZED_CATEGORY}>Uncategorized</option>}
+                {loaded?.categories.map((value) => <option key={value} value={value}>{value}</option>)}
+                {loaded?.hasUncategorized && <option value={UNCATEGORIZED_CATEGORY}>Uncategorized</option>}
               </select>
-              <svg className="history-select-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7 5 5 5-5" /></svg>
             </label>
             <HistoryTagFilter choices={tagChoices} selected={selectedTags} mode={tagMode} error={tagError}
               onRetry={() => void loadTags()}
-              onSelectionChange={tags => {
-                setIsLoading(true)
-                setIsTagFilterLoading(true)
-                setSelectedTags(tags)
-                setPage(0)
-              }}
-              onModeChange={mode => { setIsLoading(true); setIsTagFilterLoading(true); setTagMode(mode); setPage(0) }} />
+              onSelectionChange={tags => { setSelectedTags(tags); setPage(0) }}
+              onModeChange={mode => { setTagMode(mode); setPage(0) }} />
           </div>
         </div>
 
-        {error && <div className="notice notice-error history-notice" role="alert">{error}</div>}
-        {isLoading && !(isTagFilterLoading && totalElements > 0) ? (
-          <div className="list-state" role="status">Loading transactions…</div>
-        ) : error ? null : totalElements === 0 ? (
-          <div className="list-state empty-list" role="status">
-            <span className="empty-icon" aria-hidden="true">↔</span>
-            <strong>{hasFilters ? 'No matching transactions' : 'No transactions available'}</strong>
-            <span>{hasFilters ? 'Try changing or clearing your filters.' : 'Transactions from processed statements will appear here.'}</span>
-            {hasFilters && <button className="button button-secondary" type="button" onClick={clearFilters}>Clear filters</button>}
-          </div>
-        ) : (
-          <div className={`transaction-table-wrap${isTagFilterLoading && isLoading ? ' history-results-pending' : ''}`}>
-            <div className="transaction-table history-transaction-table" role="table" aria-label="Transaction history" aria-hidden={isTagFilterLoading && isLoading}>
+        {error && <ErrorNotice className="list-notice" message={error} onRetry={retry} />}
+        {transactions.length > 0 ? (
+          <div className="transaction-table-wrap">
+            <div
+              className={`transaction-table history-transaction-table${isLoading ? ' rows-loading' : ''}`}
+              role="table"
+              aria-label="Transaction history"
+              aria-busy={isLoading}
+            >
               <div className="transaction-row transaction-header" role="row">
                 <SortHeader field="valueDate" label="Value date" activeField={sortField} direction={sortDirection} onSort={changeSort} />
                 <SortHeader field="amount" label="Amount" activeField={sortField} direction={sortDirection} onSort={changeSort} />
@@ -255,6 +216,7 @@ export function TransactionHistoryPage() {
                   key={transaction.id}
                   transaction={transaction}
                   isSelected={selectedTransaction?.id === transaction.id}
+                  isDisabled={isLoading}
                   onSelect={(selected, opener) => {
                     transactionOpenerRef.current = opener
                     setSelectedTransaction(selected)
@@ -262,47 +224,34 @@ export function TransactionHistoryPage() {
                 />
               ))}
             </div>
-            {isTagFilterLoading && isLoading && <div className="history-results-loading" role="status">Loading transactions…</div>}
+          </div>
+        ) : isLoading ? (
+          <div className="list-state" role="status">Loading transactions…</div>
+        ) : error ? null : (
+          <div className="list-state empty-list" role="status">
+            <span className="empty-icon" aria-hidden="true"><TransactionsIcon size={24} /></span>
+            <strong>{hasFilters ? 'No matching transactions' : 'No transactions available'}</strong>
+            <span>{hasFilters ? 'Try changing or clearing your filters.' : 'Transactions from processed statements will appear here.'}</span>
+            {hasFilters && <button className="button button-secondary" type="button" onClick={clearFilters}>Clear filters</button>}
           </div>
         )}
 
-        {(!isLoading || isTagFilterLoading) && !error && totalPages > 0 && (
-          <nav className="history-pagination" aria-label="Transaction history pages" aria-hidden={isTagFilterLoading && isLoading} style={isTagFilterLoading && isLoading ? { visibility: 'hidden' } : undefined}>
-            <span className="history-result-range">Showing {firstResult}–{lastResult} of {totalElements} transactions</span>
-            <div className="history-page-controls">
-              <button
-                className="page-arrow"
-                type="button"
-                aria-label="Previous page"
-                onClick={() => changePage(Math.max(0, page - 1))}
-                disabled={page === 0}
-              >
-                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 4-6 6 6 6" /></svg>
-              </button>
-              {paginationItems.map((item) => typeof item === 'number' ? (
-                <button
-                  className={`page-number${item === page ? ' current' : ''}`}
-                  type="button"
-                  key={item}
-                  aria-label={`Page ${item + 1}`}
-                  aria-current={item === page ? 'page' : undefined}
-                  onClick={() => changePage(item)}
-                >
-                  {item + 1}
-                </button>
-              ) : (
-                <span className="page-ellipsis" key={item} aria-hidden="true">…</span>
-              ))}
-              <button
-                className="page-arrow"
-                type="button"
-                aria-label="Next page"
-                onClick={() => changePage(Math.min(totalPages - 1, page + 1))}
-                disabled={page >= totalPages - 1}
-              >
-                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 4 6 6-6 6" /></svg>
-              </button>
-            </div>
+        {totalPages > 0 && (
+          <nav className="history-pagination" aria-label="Transaction history pages">
+            <span>
+              {shown && `Showing ${shown.page * PAGE_SIZE + 1}–${Math.min((shown.page + 1) * PAGE_SIZE, totalElements)} of ${totalElements} transactions`}
+            </span>
+            <Stepper
+              label="Pages"
+              previousLabel="Previous page"
+              nextLabel="Next page"
+              onPrevious={() => setPage(Math.max(0, page - 1))}
+              onNext={() => setPage(Math.min(totalPages - 1, page + 1))}
+              previousDisabled={page === 0}
+              nextDisabled={page >= totalPages - 1}
+            >
+              <PageNumbers total={totalPages} current={page} onSelect={setPage} />
+            </Stepper>
           </nav>
         )}
       </section>
@@ -316,13 +265,54 @@ export function TransactionHistoryPage() {
   )
 }
 
+/** The page numbers scroll inside the control where they do not fit; the current one is kept in view. */
+function PageNumbers({ total, current, onSelect }: { total: number; current: number; onSelect: (page: number) => void }) {
+  const numbersRef = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    const numbers = numbersRef.current
+    if (!numbers) return
+    function showCurrent() {
+      const button = numbers?.querySelector<HTMLElement>('[aria-current]')
+      if (numbers && button) numbers.scrollLeft = button.offsetLeft - (numbers.clientWidth - button.offsetWidth) / 2
+    }
+    showCurrent()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(showCurrent)
+    observer.observe(numbers)
+    return () => observer.disconnect()
+  }, [current, total])
+
+  return (
+    <div className="page-numbers" ref={numbersRef}>
+      {getPaginationItems(total, current).map((item) => typeof item === 'number' ? (
+        <button
+          className="page-number"
+          type="button"
+          key={item}
+          aria-label={`Page ${item + 1}`}
+          aria-current={item === current ? 'page' : undefined}
+          onClick={() => onSelect(item)}
+        >
+          {item + 1}
+        </button>
+      ) : (
+        <span className="page-number" key={item} aria-hidden="true">…</span>
+      ))}
+    </div>
+  )
+}
+
 function HistoryRow({
   transaction,
   isSelected,
+  isDisabled,
   onSelect,
 }: {
   transaction: TransactionRecord
   isSelected: boolean
+  /** The row is about to be replaced; opening it would show a transaction of another page. */
+  isDisabled: boolean
   onSelect: (transaction: TransactionRecord, opener: HTMLElement) => void
 }) {
   const category = formatTransactionCategory(transaction.category)
@@ -333,22 +323,24 @@ function HistoryRow({
       className={`transaction-row${isSelected ? ' transaction-row-selected' : ''}`}
       role="row"
       onClick={(event) => {
-        const opener = event.currentTarget.querySelector<HTMLButtonElement>('.transaction-row-action')
+        if (isDisabled) return
+        const opener = event.currentTarget.querySelector<HTMLButtonElement>('.row-action')
         if (opener) onSelect(transaction, opener)
       }}
     >
       <span className="transaction-action-cell" role="cell">
         <button
-          className="transaction-row-action"
+          className="row-action"
           type="button"
           aria-label={`View transaction details: ${actionName}`}
+          aria-disabled={isDisabled || undefined}
         />
         {formatDateOnly(transaction.valueDate)}
       </span>
       <span className={`transaction-amount ${transactionAmountTone(transaction.amount)}`} role="cell">{formatAmount(transaction.amount)}</span>
       <span role="cell">{transaction.currency || '—'}</span>
-      <span role="cell">{formatTransactionText(transaction.counterparty)}</span>
-      <span role="cell">{formatTransactionText(transaction.description)}</span>
+      <span role="cell"><span className="cell-text">{formatTransactionText(transaction.counterparty)}</span></span>
+      <span role="cell"><span className="cell-text">{formatTransactionText(transaction.description)}</span></span>
       <span role="cell"><span className="category-chip">{category}</span></span>
     </div>
   )
@@ -368,12 +360,13 @@ function SortHeader({
   onSort: (field: TransactionHistorySortField) => void
 }) {
   const isActive = activeField === field
+  const Icon = isActive ? direction === 'ASC' ? SortAscendingIcon : SortDescendingIcon : SortIcon
   const ariaSort = isActive ? direction === 'ASC' ? 'ascending' : 'descending' : 'none'
 
   return (
     <span role="columnheader" aria-sort={ariaSort}>
       <button className="history-sort-button" type="button" onClick={() => onSort(field)}>
-        {label}<span aria-hidden="true">{isActive ? direction === 'ASC' ? ' ↑' : ' ↓' : ' ↕'}</span>
+        {label}<Icon size={14} />
       </button>
     </span>
   )

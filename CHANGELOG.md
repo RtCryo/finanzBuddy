@@ -1,5 +1,35 @@
 # Changelog
 
+## [3.0.1](https://github.com/RtCryo/finanzBuddy/compare/v3.0.0...v3.0.1) (2026-12-30)
+
+
+### Bug fixes
+
+* **ui:** find the API again after its container got another address ([#160](https://github.com/RtCryo/finanzBuddy/issues/160)) ([c6981cd](https://github.com/RtCryo/finanzBuddy/commit/c6981cd3f3c9eb8942dbccdd66c107fb1da4321e))
+
+## [3.0.0](https://github.com/RtCryo/finanzBuddy/compare/v2.1.0...v3.0.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **ui:** sign in through authBuddy ([#158](https://github.com/RtCryo/finanzBuddy/issues/158))
+
+### Features
+
+* **ui:** sign in through authBuddy ([#158](https://github.com/RtCryo/finanzBuddy/issues/158)) ([0080cc4](https://github.com/RtCryo/finanzBuddy/commit/0080cc49a59b79179dfd01524d8632cfc32f544f))
+
+## [2.1.0](https://github.com/RtCryo/finanzBuddy/compare/v2.0.0...v2.1.0) (2026-12-30)
+
+
+### Features
+
+* **ui:** adopt the shared homeBuddy interface style ([#157](https://github.com/RtCryo/finanzBuddy/issues/157)) ([341f08a](https://github.com/RtCryo/finanzBuddy/commit/341f08a40caf7c87a2ca2af9751a9044dda7922a))
+
+
+### Bug fixes
+
+* **deps:** update dependency axios to v1.23.0 ([#143](https://github.com/RtCryo/finanzBuddy/issues/143)) ([15d06a4](https://github.com/RtCryo/finanzBuddy/commit/15d06a4014dd936d51cb97b391b3bf2d5cdd98fc))
+
 ## [2.0.0](https://github.com/RtCryo/finanzBuddy/compare/v1.0.0...v2.0.0) (2026-12-05)
 
 

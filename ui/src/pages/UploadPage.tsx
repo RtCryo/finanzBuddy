@@ -4,12 +4,15 @@ import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import { getErrorMessage } from '../api/errors'
 import { AppShell } from '../components/AppShell'
+import { CheckIcon, DocumentIcon, LockIcon, UploadIcon } from '../components/Icons'
 import { PageHeading } from '../components/PageHeading'
 import type { DocumentRecord } from '../types/document'
 
 const extensionTypes: Record<string, string> = { '.csv': 'CSV' }
 const supportedExtensions = Object.keys(extensionTypes)
 const maxFileSize = 10 * 1024 * 1024
+/** An upload starts with a token that lasts at least this long (capability document-upload-ui). */
+const uploadTokenValidityMs = 5 * 60 * 1000
 
 function typeForFile(file: File) {
   const extension = supportedExtensions.find((candidate) => file.name.toLowerCase().endsWith(candidate))
@@ -94,6 +97,7 @@ export function UploadPage() {
 
     try {
       const response = await api.post<DocumentRecord>('/documents', formData, {
+        minValidityMs: uploadTokenValidityMs,
         onUploadProgress: (event) => {
           if (event.total) setProgress(Math.round((event.loaded / event.total) * 100))
         },
@@ -113,7 +117,7 @@ export function UploadPage() {
 
   return (
     <AppShell>
-      <PageHeading title="Upload a document" description="Add a financial document to extract and organize its transactions." />
+      <PageHeading title="Upload a document" />
 
       <div className="upload-layout">
         <form className="surface upload-card" onSubmit={handleSubmit}>
@@ -125,6 +129,7 @@ export function UploadPage() {
           <input
             ref={fileInput}
             className="visually-hidden"
+            tabIndex={-1}
             type="file"
             accept=".csv"
             onChange={handleFileChange}
@@ -141,8 +146,8 @@ export function UploadPage() {
           >
             {file ? (
               <>
-                <span className="file-icon" aria-hidden="true">▤</span>
-                <strong className="selected-filename">{file.name}</strong>
+                <span className="drop-zone-icon" aria-hidden="true"><DocumentIcon size={24} /></span>
+                <strong>{file.name}</strong>
                 <span className="drop-hint">{formatFileSize(file.size)} · Ready to upload</span>
                 <button className="button button-secondary" type="button" onClick={() => fileInput.current?.click()}>
                   Choose a different file
@@ -150,9 +155,7 @@ export function UploadPage() {
               </>
             ) : (
               <>
-                <span className="upload-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none"><path d="M12 17V5m-5 5 5-5 5 5M5 18v1a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                </span>
+                <span className="drop-zone-icon" aria-hidden="true"><UploadIcon size={24} /></span>
                 <strong>Drag and drop your file here</strong>
                 <span className="drop-hint">or browse files on your device</span>
                 <button className="button button-secondary" type="button" onClick={() => fileInput.current?.click()}>
@@ -163,7 +166,7 @@ export function UploadPage() {
           </div>
           <p className="supported-formats">Supported format: CSV · Maximum file size: 10 MB</p>
 
-          <label className="field upload-type-field">
+          <label className="field">
             <span>Document type</span>
             <select value={type} onChange={(event) => setType(event.target.value)} required>
               <option value="" disabled>Select document type</option>
@@ -192,9 +195,9 @@ export function UploadPage() {
           </button>
         </form>
 
-        <aside className="upload-aside">
+        <aside className="upload-aside" aria-label="About uploading">
           <section className="surface next-steps">
-            <h2><span className="aside-check" aria-hidden="true">✓</span> What happens next?</h2>
+            <h2><span className="aside-check" aria-hidden="true"><CheckIcon size={16} /></span> What happens next?</h2>
             <ol>
               <li>Your file is securely uploaded.</li>
               <li>We extract the transactions.</li>
@@ -203,7 +206,7 @@ export function UploadPage() {
             <p>You can track processing status at any time.</p>
           </section>
           <section className="privacy-card">
-            <span className="privacy-lock" aria-hidden="true">▣</span>
+            <span className="privacy-lock"><LockIcon /></span>
             <div><strong>Your documents stay private</strong><p>Files are only available to your account.</p></div>
           </section>
         </aside>
