@@ -92,7 +92,7 @@ The system SHALL return transaction history only for the authenticated user, reg
 - **THEN** the system rejects the request without disclosing transaction data
 
 ### Requirement: Transaction history pagination supports direct page navigation
-The system SHALL present transaction results with numbered pagination. The current page SHALL be visually distinct, and the first and last page numbers SHALL remain directly selectable. When the page count cannot be shown compactly, the system SHALL use ellipses while retaining the first page, last page, and a small range around the current page. Previous and next controls SHALL be icon-only, remain visible when unavailable, and expose accessible names.
+The system SHALL present transaction results with numbered pagination. The current page SHALL be visually distinct, and the first and last page numbers SHALL remain directly selectable. When the page count cannot be shown compactly, the system SHALL use ellipses while retaining the first page, last page, and a small range around the current page. Previous and next controls SHALL be icon-only, remain visible when unavailable, and expose accessible names. They SHALL be the two ends of one segmented control with the page numbers between them. On narrow screens the numbers SHALL scroll inside the control while previous and next stay visible.
 
 #### Scenario: Jump to a numbered page
 - **WHEN** the user selects an available page number
@@ -109,6 +109,10 @@ The system SHALL present transaction results with numbered pagination. The curre
 #### Scenario: Condense a long page list
 - **WHEN** the transaction history has many pages
 - **THEN** the paginator shows the first and last page numbers, a compact range around the current page, and ellipses for omitted page numbers
+
+#### Scenario: Many pages on a phone
+- **WHEN** a user views the page controls of a long history at 360 px
+- **THEN** previous, the current page, and next are visible, and the page does not scroll sideways
 
 ### Requirement: Document details update without a manual refresh control
 The document detail page SHALL NOT provide a manual Refresh control. It SHALL automatically poll while a document is `PENDING` or `PROCESSING`, and opening or reopening a document detail page SHALL fetch the current document and, when processed, its transactions.
@@ -356,11 +360,26 @@ The related-expense API SHALL require authentication and verify that the source 
 - **THEN** the same panel shows its latest details and related expenses without changing the parent list
 - **AND** closing restores focus to the original list opener
 
+### Requirement: Loading keeps the transaction history in place
+While another page, sorting, or filter result loads, the transaction history SHALL keep showing the previous rows and page controls with a loading status, and the page controls SHALL keep their position as long as the number of rows is the same. Rows that are about to be replaced SHALL NOT open. When loading fails, an error with a way to try again SHALL take the place of the rows.
+
+#### Scenario: Page forward repeatedly
+- **WHEN** a user activates "Next page" several times in a history with full pages
+- **THEN** the control stays under the pointer, and the rows are replaced when each page has loaded
+
+#### Scenario: Select a row while loading
+- **WHEN** a user activates a row while the next page loads
+- **THEN** no details of a transaction from the previous page open
+
+#### Scenario: Loading fails
+- **WHEN** the next page cannot be loaded
+- **THEN** an error with a way to try again is shown, and rows of another page are not shown under the new page number
+
 ## Related implementation and history
 
 - Documentation: [UI and transaction map](../../../docs/README.md#subsystem-map), [UI README](../../../ui/README.md), [architecture](../../../docs/ARCHITECTURE.md)
 - Implementation: [`TransactionHistoryPage.tsx`](../../../ui/src/pages/TransactionHistoryPage.tsx), [`HistoryTagFilter.tsx`](../../../ui/src/components/HistoryTagFilter.tsx), [`TransactionDetailsDialog.tsx`](../../../ui/src/components/TransactionDetailsDialog.tsx), [`TagSelection.tsx`](../../../ui/src/components/TagSelection.tsx), [`TransactionController.java`](../../../api-gateway/src/main/java/com/finanzbuddy/api/document/controller/TransactionController.java), [`TransactionReadRepository.java`](../../../api-gateway/src/main/java/com/finanzbuddy/api/repository/TransactionReadRepository.java), [`TransactionCategoryService.java`](../../../api-gateway/src/main/java/com/finanzbuddy/api/document/service/TransactionCategoryService.java)
-- History: [initial UI](../../changes/archive/2026-09-28-ui/), [transaction history](../../changes/archive/2026-10-10-transaction-history-page/), [transaction details panel](../../changes/archive/2026-10-20-transaction-details-popup/), [category edit history](../../changes/archive/2026-10-20-transaction-category-edit-history/), [transaction tags](../../changes/archive/2026-11-01-add-transaction-tags/), [counterparty expenses](../../changes/archive/2026-11-01-show-counterparty-expenses-in-transaction-details/)
+- History: [initial UI](../../changes/archive/2026-09-28-ui/), [transaction history](../../changes/archive/2026-10-10-transaction-history-page/), [transaction details panel](../../changes/archive/2026-10-20-transaction-details-popup/), [category edit history](../../changes/archive/2026-10-20-transaction-category-edit-history/), [transaction tags](../../changes/archive/2026-11-01-add-transaction-tags/), [counterparty expenses](../../changes/archive/2026-11-01-show-counterparty-expenses-in-transaction-details/), [shared homeBuddy style](../../changes/archive/2026-12-30-adopt-calendar-ui-style/)
 
 ## Implementation Notes
 

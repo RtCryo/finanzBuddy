@@ -2,11 +2,11 @@
 
 The finanzBuddy web interface. A React 19 + TypeScript single-page application built with Vite and styled with Tailwind CSS.
 
-Documentation map: [UI implementation, capabilities, and history](../docs/README.md#subsystem-map) · [UI design system](DESIGN_SYSTEM.md) · [cross-service architecture](../docs/ARCHITECTURE.md).
+Documentation map: [UI implementation, capabilities, and history](../docs/README.md#subsystem-map) · [UI design system](DESIGN_SYSTEM.md), which builds on [calendarBuddy's shared reference](https://github.com/RtCryo/calendarBuddy/blob/main/ui/DESIGN_SYSTEM.md) · [cross-service architecture](../docs/ARCHITECTURE.md).
 
 ## What it does
 
-- User registration and login through the UI's authBuddy proxy, using a shared homeBuddy account.
+- Signing in once for all homeBuddy products at authBuddy, and signing out of all of them (see [signing in](#signing-in)).
 - Upload financial documents (`CSV`) with a document type tag.
 - List uploaded documents and poll for processing status updates.
 - View normalized transactions for processed documents.
@@ -23,6 +23,20 @@ Documentation map: [UI implementation, capabilities, and history](../docs/README
   edits before navigating. Closing returns focus to the original list row and preserves list state.
 - Download the original document from the document detail screen.
 
+## Signing in
+
+finanzBuddy has no sign-in form. `src/auth/session.ts` is the only owner of the token and the only caller of `/api/auth/`; the token, email, and account id live in memory only. A visitor without a sign-in goes to `auth.<base>` (the own host name with `auth` as its first label) with PKCE and comes back to `/auth/callback`; `/login` and `/register` lead into the same flow. The token lasts 15 minutes and is renewed when less than one minute is left, when the page becomes visible again, and once after an API answers 401. An upload starts with at least five minutes left. `sessionStorage` holds only the state, verifier, and return path of a sign-in that is under way, and afterwards the used state with its page, so that the back button does not end on an error.
+
+| State | What the user sees |
+|---|---|
+| First renewal under way | "Signing you in…" and nothing of the account |
+| authBuddy unreachable, 429, or 5xx before the app opened | "Sign-in is temporarily unavailable", with new attempts and a button |
+| The same while a page is open | The page stays; a request that needs a new token says that signing in is temporarily unavailable |
+| 401 from the renewal | authBuddy's sign-in page |
+| Another answer, such as 403 | "Signing in did not work" with a button, and no redirect |
+| Exchange on the callback page fails | "Signing in did not work"; nothing starts again by itself |
+| Signing out fails | A notice that the user is still signed in, with "Try again" |
+
 ## Prerequisites
 
 - Node.js 26+ (the production image uses `node:26-alpine`)
@@ -30,7 +44,7 @@ Documentation map: [UI implementation, capabilities, and history](../docs/README
 
 ## Local development
 
-The UI runs as part of the central homeBuddy stack. From the homeBuddy workspace root, `scripts/homebuddy.sh up --build` builds it from this working tree. Import the homeBuddy CA (see the workspace README) and open `https://finanz.localhost`.
+The UI runs as part of the central homeBuddy stack. From the homeBuddy workspace root, `scripts/homebuddy.sh up --build` builds it from this working tree. Import the homeBuddy CA (see the workspace README) and open `https://finanz.localhost`. Signing in works only in this stack, because authBuddy accepts no other origin.
 
 The checks need no backend:
 
@@ -42,7 +56,7 @@ npm run test
 npm run build
 ```
 
-`npm run dev` still starts the Vite dev server on `http://localhost:5173`. It proxies `/api/auth/` to authBuddy and other `/api/` requests to the API Gateway, but the central stack publishes no port for either, so these requests fail unless the two variables below point at servers that you run yourself.
+`npm run dev` still starts the Vite dev server on `http://localhost:5173`. It proxies `/api/auth/` to authBuddy and other `/api/` requests to the API Gateway, but it cannot sign in: authBuddy refuses its origin. Use the stack to try the application, and the tests while developing.
 
 ## Available scripts
 
@@ -79,7 +93,7 @@ Build the image alone from the repository root:
 docker build -t finanzbuddy-ui ./ui
 ```
 
-In the central stack, `scripts/homebuddy.sh up --build` builds and starts it. Its nginx listens on port 8080 behind the central Traefik, proxies `/api/auth/` to `auth:8080` over `finanzbuddy-identity`, and sends other `/api/` requests to `finanzbuddy-api-gateway:8080` over the same network, except `/api/actuator` and `/api/internal`, which return 404. No host port is published.
+In the central stack, `scripts/homebuddy.sh up --build` builds and starts it. Its nginx listens on port 8080 behind the central Traefik, forwards only `/api/auth/token`, `/api/auth/refresh`, and `/api/auth/logout` to `auth:8080` over `finanzbuddy-identity` (everything else under `/api/auth/` is 404), and sends other `/api/` requests to `finanzbuddy-api-gateway:8080` over the same network, except `/api/actuator` and `/api/internal`, which return 404. No host port is published.
 
 ## Project structure
 
