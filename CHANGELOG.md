@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.0.2](https://github.com/RtCryo/finanzBuddy/compare/v3.0.1...v3.0.2) (2026-12-31)
+
+
+### Bug fixes
+
+* **deps:** update dependency org.springframework.boot:spring-boot-starter-parent to v4.2.1 ([#153](https://github.com/RtCryo/finanzBuddy/issues/153)) ([a9c481b](https://github.com/RtCryo/finanzBuddy/commit/a9c481b8e69fdbf5a7fae408709d6b89be90bfd4))
+* **deps:** update dependency react-router-dom to v7.18.8 ([#154](https://github.com/RtCryo/finanzBuddy/issues/154)) ([ea79405](https://github.com/RtCryo/finanzBuddy/commit/ea79405e6d10bad22231e0a357a62d58c3eb2cb0))
+
 ## [3.0.1](https://github.com/RtCryo/finanzBuddy/compare/v3.0.0...v3.0.1) (2026-12-30)
 
 
